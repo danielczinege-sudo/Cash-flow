@@ -4,6 +4,7 @@ import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,query,whe
 import {today,validDate,number,normalizeLegacy,occurrences,permissions,rightsFromRows} from './family-model.mjs';
 const app=initializeApp({apiKey:'AIzaSyDZIJ7wQMIZnn4RvHh-hUrVSOkT4wvxU1k',authDomain:'cash-flow-f98f2.firebaseapp.com',projectId:'cash-flow-f98f2',storageBucket:'cash-flow-f98f2.firebasestorage.app',messagingSenderId:'1064310364541',appId:'1:1064310364541:web:eeb622ccad675af1265414'},'cash-flow-family');
 const auth=getAuth(app),db=getFirestore(app),root=document.getElementById('root'),status=document.getElementById('status'),modal=document.getElementById('modal');
+const accessOpen=new Set();
 let user=null,fid='',family=null,me=null,members=[],items=[],states={},selected=new Set(),stops=[],stateStops=[],epoch=0,loaded=false,busy=false,activeSection='items',prompting=false;
 const t=(tag,text='',cls='')=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 const button=(text,fn,cls='')=>{const b=t('button',text,cls);b.type='button';b.onclick=()=>{Promise.resolve().then(fn).catch(fail)};return b};
@@ -16,7 +17,7 @@ const note=s=>t('p',s,'note'),money=v=>number(v).toLocaleString('sk-SK',{style:'
 const isAdmin=()=>me?.role==='admin',profile=()=>doc(db,'familyProfileV1',user.uid),base=()=>doc(db,'familyV1',fid),col=n=>collection(base(),n),itemRef=id=>doc(col('items'),id),memberRef=uid=>doc(col('members'),uid);
 function say(message,error=false){status.textContent=message;status.classList.toggle('error',error)}
 function fail(e){console.error(e);say('Akciu sa nepodarilo dokončiť. '+(e?.code==='permission-denied'?'Prístup zamietnutý alebo databáza ešte nie je aktivovaná.':e?.message||String(e)),true)}
-function clearListeners(){for(const f of [...stops,...stateStops])f();stops=[];stateStops=[];items=[];states={};members=[];me=null;family=null;loaded=false;selected.clear();if(modal.open)modal.close();prompting=false}
+function clearListeners(){for(const f of [...stops,...stateStops])f();stops=[];stateStops=[];items=[];states={};members=[];me=null;family=null;loaded=false;selected.clear();accessOpen.clear();if(modal.open)modal.close();prompting=false}
 function showModal(title,...nodes){if(modal.open)return false;modal.replaceChildren(t('h2',title),...nodes);modal.showModal();return true}
 modal.addEventListener('cancel',e=>{if(busy||prompting)e.preventDefault()});
 modal.addEventListener('close',()=>{prompting=false;modal.replaceChildren()});
@@ -87,6 +88,7 @@ async function session(u){
 }
 function render(){
  if(!family||!me||!user)return;
+ for(const d of root.querySelectorAll('details[data-access-group]')){if(d.open)accessOpen.add(d.dataset.accessGroup);else accessOpen.delete(d.dataset.accessGroup)}
  const uid=user.uid,admin=isAdmin(),head=card(family.name,row(t('span',me.name+' · '+(admin?'Administrátor':'Člen')),button('Odhlásiť',()=>signOut(auth))),action(button('Prehľad',()=>{activeSection='items';render()},activeSection==='items'?'primary':''),button('Nastavenia',()=>{activeSection='settings';render()},activeSection==='settings'?'primary':'')));
  root.replaceChildren(head);if(activeSection==='settings'){renderSettings();return}
  if(!loaded){root.append(card('',note('Čakám na údaje zo servera…')));return}
@@ -176,10 +178,46 @@ function editRights(xs){
  if(!isAdmin()||!xs.length)return;
  const rights=rightsUI(xs.length===1?xs[0]:{});
  showModal(xs.length===1?'Prístup – '+xs[0].details.name:'Prístupy: '+xs.length+' položiek',note(xs.length>1?'Vybrané práva nahradia existujúce nastavenia všetkých označených položiek.':''),rights.area,action(button('Zrušiť',()=>modal.close()),button('Uložiť práva',()=>guarded(async()=>{
-  const value=rights.value();for(const x of xs)await updateItem(x,value);selected.clear();modal.close();say('Prístupové práva uložené.')
+  const value=rights.value();for(const x of xs)await updateItem(x,value);selected.clear();modal.close();render();say('Prístupové práva uložené.')
  }),'primary')))
 }
 function archive(x){if(!isAdmin())return;if(confirm('Archivovať položku? História zostane v databáze.'))return updateItem(x,{details:{...x.details,archived:true}})}
+function guessCategory(name){if(/Hypoték/i.test(name))return 'Hypotéky';if(/Životn/i.test(name))return 'Životné poistenia';if(/Poistenie auta|PZP|havarijn/i.test(name))return 'PZP a havarijné poistenia';if(/invest/i.test(name))return 'Investície';if(/Elektrina|Plyn|Voda|Nájom|Fond opráv|odpad|domácnosti/i.test(name))return 'Energie a bývanie';if(/Internet|Mobiln/i.test(name))return 'Telekomunikácie';if(/úver|splátk/i.test(name))return 'Úvery a splátky';if(/Revízia|Servis|Výmena|STK/i.test(name))return 'Revízie a údržba';return 'Ostatné'}
+function displayCategory(category){return category==='Energie a bývanie'?'Bývanie':category}function countLabel(n){return n+' '+(n===1?'položka':n>=2&&n<=4?'položky':'položiek')}
+function accessSections(source){
+ const ordered=source.slice().sort((a,b)=>String(a.details.due||'').localeCompare(String(b.details.due||'')));
+ return [['income','Príjmy'],['payment','Výdavky'],['task','Udalosti']].map(([kind,title])=>{
+  const list=ordered.filter(x=>x.kind===kind),groups=new Map();
+  if(kind!=='income')for(const x of list){
+   const category=displayCategory(x.details.category||guessCategory(x.details.name));
+   if(!groups.has(category))groups.set(category,[]);
+   groups.get(category).push(x);
+  }
+  return {kind,title,list,groups:[...groups]};
+ });
+}
+function accessGroup(title,key,count){
+ const d=t('details','','card accessGroup');d.dataset.accessGroup=key;d.open=accessOpen.has(key);
+ const summary=t('summary');summary.append(t('b',title),t('small',countLabel(count)));d.append(summary);return d;
+}
+function accessRow(x){
+ const l=t('label','','check'),c=t('input');c.type='checkbox';c.checked=selected.has(x.id);
+ c.onchange=()=>{if(c.checked)selected.add(x.id);else selected.delete(x.id)};
+ l.append(c,t('span',x.details.name));
+ const r=t('div','','accessRow');r.append(l,button('Prístupy',()=>editRights([x])));return r;
+}
+function renderAccessGroups(b){
+ for(const section of accessSections(items)){
+  const d=accessGroup(section.title,section.kind,section.list.length);
+  if(!section.list.length)d.append(note('Žiadne položky.'));
+  else if(section.kind==='income')for(const x of section.list)d.append(accessRow(x));
+  else for(const [category,list] of section.groups){
+   const g=accessGroup(category,JSON.stringify([section.kind,category]),list.length);
+   for(const x of list)g.append(accessRow(x));d.append(g);
+  }
+  b.append(d);
+ }
+}
 function renderSettings(){
  const admin=isAdmin();const a=card('Členovia rodiny');
  for(const m of members){const r=t('div','','memberRow');r.append(row(t('b',m.name),t('span',m.role==='admin'?'Admin':'Člen','pill')),note(m.email));if(admin&&m.uid!==user.uid&&m.uid!==family.ownerUid)r.append(action(button(m.role==='admin'?'Odobrať admin práva':'Urobiť administrátora',()=>guarded(()=>updateDoc(memberRef(m.uid),{role:m.role==='admin'?'member':'admin'}))),button('Odobrať prístup',()=>guarded(async()=>{if(confirm('Odobrať prístup člena '+m.name+'?'))await deleteDoc(memberRef(m.uid))}),'danger')));a.append(r)}
@@ -192,7 +230,7 @@ function renderSettings(){
  root.append(a);
  if(admin){
   const b=card('Správa prístupových práv',note('Označ položky a naraz nastav prístup vybraným členom.'));
-  for(const x of items){const l=t('label','','check memberRow'),c=t('input');c.type='checkbox';c.checked=selected.has(x.id);c.onchange=()=>{if(c.checked)selected.add(x.id);else selected.delete(x.id)};l.append(c,t('span',x.details.name));b.append(l,button('Prístupy',()=>editRights([x])))}
+  renderAccessGroups(b);
   b.append(button('Upraviť označené položky',()=>editRights(items.filter(x=>selected.has(x.id))),'primary wide'));root.append(b);
   root.append(card('Prenos osobných údajov',note('Prenesie položky z tohto telefónu do rodiny. Pôvodné lokálne údaje sa nevymažú. Na začiatku ich uvidia iba administrátori.'),button('Preniesť údaje',()=>guarded(importLocal),'primary wide')))
  }
