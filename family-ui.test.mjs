@@ -204,6 +204,8 @@ frequency.value='monthly';frequency.onchange();assert.equal(picker.hidden,true);
 frequency.value='custom';frequency.onchange();assert.equal(picker.hidden,false);
 find(els.modal,'Uložiť').onclick();await new Promise(resolve=>setImmediate(resolve));
 assert.match(els.modal.text,/Platby od 1. januára/);assert.equal(writes.length,0);
+assert.match(els.modal.text,/Chceš pridať platby od začiatku roka/);assert.equal(all(els.modal).filter(el=>el.className==='backfillEntry').length,0);
+find(els.modal,'Áno').onclick();await new Promise(resolve=>setImmediate(resolve));assert.equal(writes.length,0);
 const backfillRows=all(els.modal).filter(el=>el.className==='backfillEntry');
 assert.ok(backfillRows.length>=4);
 find(els.modal,'Všetky uhradené').onclick();await Promise.resolve();
@@ -266,7 +268,7 @@ assert.equal(gesture(touch(180,100),touch(180,220),touch(180,180),{closest:q=>q.
 els.modal.open=true;assert.equal(gesture(touch(180,100),touch(180,220)),false);els.modal.close();
 docEvents.touchstart({touches:[touch(180,100)]});docEvents.touchmove({touches:[touch(180,190)],cancelable:true,preventDefault:noop});assert.match(els.familyPullNotice.text,/Pusti pre obnovenie/);docEvents.touchcancel();assert.equal(els.familyPullNotice.hidden,true);assert.equal(refreshURLs.length,0);
 assert.equal(gesture(touch(180,100),touch(180,220)),true);await new Promise(resolve=>setImmediate(resolve));assert.equal(refreshURLs.length,1);
-const refreshUrl=refreshURLs[0];assert.match(refreshUrl,/v2026\.12\.20\.26&refresh=/);assert.match(els.familyPullNotice.text,/Načítavam/);
+const refreshUrl=refreshURLs[0];assert.match(refreshUrl,/v2026\.12\.20\.27&refresh=/);assert.match(els.familyPullNotice.text,/Načítavam/);
 const saved=JSON.parse([...storage.values()][0]);assert.equal(saved.section,'finance');assert.equal(saved.scope,'family');assert.equal(saved.uid,'eva');
 ctx.location.search=refreshUrl.slice(refreshUrl.indexOf('?'));vm.runInContext("refreshing=false;activeSection='home';drillScope='all';restoreRefreshView(user);render()",ctx);assert.equal(vm.runInContext('activeSection',ctx),'finance');assert.equal(vm.runInContext('drillScope',ctx),'family');assert.equal(storage.size,0);
 // Header refresh uses the same operation, preserves scroll and never discards an open modal.
@@ -286,19 +288,40 @@ function fillIncome(scope,variable){
 }
 for(const [scope,variable] of [['private',false],['family',true]]){
  writes.length=0;fillIncome(scope,variable);find(els.modal,'Uložiť').onclick();await new Promise(resolve=>setImmediate(resolve));assert.match(els.modal.text,/Príjmy od 1. januára/);assert.equal(writes.length,0);
+ assert.match(els.modal.text,/Chceš pridať príjmy od začiatku roka/);assert.equal(all(els.modal).filter(el=>el.className==='backfillEntry').length,0);
+ find(els.modal,'Áno').onclick();await new Promise(resolve=>setImmediate(resolve));assert.equal(writes.length,0);
  const rows=all(els.modal).filter(el=>el.className==='backfillEntry');assert.equal(rows.length,12);
  const nums=rows.map(r=>all(r).find(el=>el.tag==='input'&&el.type==='number')),checks=rows.map(r=>all(r).find(el=>el.tag==='input'&&el.type==='checkbox'));
- assert.ok(checks.every(c=>!c.checked));assert.ok(nums.every(n=>n.value=== (variable?'':200)));
- checks[0].checked=true;checks[0].onchange();checks[2].checked=true;checks[2].onchange();nums[0].value='210';nums[2].value='220';
+ assert.ok(checks.every(c=>c.checked));assert.ok(nums.every(n=>n.value==='200.00'));
+ find(els.modal,'Žiadne prijaté').onclick();await Promise.resolve();assert.ok(checks.every(c=>!c.checked));assert.ok(nums.every(n=>n.value==='0.00'&&n.disabled));
+ find(els.modal,'Všetky prijaté').onclick();await Promise.resolve();assert.ok(checks.every(c=>c.checked));assert.ok(nums.every(n=>n.value==='200.00'&&!n.disabled));
+ checks.forEach((c,i)=>{if(i!==0&&i!==2){c.checked=false;c.onchange()}});nums[0].value='210';nums[2].value='220';
  find(els.modal,'Potvrdiť výber').onclick();await new Promise(resolve=>setImmediate(resolve));assert.equal(writes.length,1);assert.equal(writes[0][1],scope==='private'?ppath:fpath);const savedIncome=writes[0][2];assert.equal(savedIncome.kind,'income');assert.equal(savedIncome.details.variable,variable);
  assert.deepEqual(Object.keys(savedIncome.legacy.importedStates),['2026-01-20','2026-03-20']);assert.ok(Object.values(savedIncome.legacy.importedStates).every(x=>x.paid));assert.equal(savedIncome.legacy.importedStates['2026-01-20'].amount,210);
 }
 // One-time expenses and receipts are asked about, but never generate recurring history.
 for(const kind of ['payment','income']){
  writes.length=0;vm.runInContext("modal.close();editItem(null)",ctx);const type=field('Typ');type.value=kind;type.onchange();field('Názov').value='Jednorazová položka';field('Suma (€)').value='35';field('Splatnosť / termín').value='2026-12-25';
- find(els.modal,'Uložiť').onclick();await new Promise(resolve=>setImmediate(resolve));assert.match(els.modal.text,/jednorazov/i);assert.equal(writes.length,0);assert.equal(all(els.modal).filter(el=>el.className==='backfillEntry').length,1);
- find(els.modal,'Nie, ešte nie').onclick();await new Promise(resolve=>setImmediate(resolve));assert.equal(writes.length,1);assert.equal(Object.keys(writes[0][2].legacy).length,0);
+ find(els.modal,'Uložiť').onclick();await new Promise(resolve=>setImmediate(resolve));assert.match(els.modal.text,/jednorazov/i);assert.equal(writes.length,0);assert.equal(all(els.modal).filter(el=>el.className==='backfillEntry').length,0);
+ find(els.modal,'Áno').onclick();await new Promise(resolve=>setImmediate(resolve));assert.equal(all(els.modal).filter(el=>el.className==='backfillEntry').length,1);assert.equal(writes.length,0);
+ find(els.modal,'Späť').onclick();await Promise.resolve();assert.match(els.modal.text,/jednorazov/i);
+ find(els.modal,'Nie').onclick();await new Promise(resolve=>setImmediate(resolve));assert.equal(writes.length,1);assert.equal(Object.keys(writes[0][2].legacy).length,0);
 }
+// A recurring item can be saved without history; Back restores the unchanged entry form.
+for(const kind of ['income','payment']){
+ writes.length=0;fillIncome('private',true);const k=field('Typ');k.value=kind;k.onchange();
+ find(els.modal,'Uložiť').onclick();await new Promise(resolve=>setImmediate(resolve));assert.equal(writes.length,0);
+ find(els.modal,'Späť').onclick();await Promise.resolve();assert.equal(field('Suma (€)').value,'200');
+ find(els.modal,'Uložiť').onclick();await new Promise(resolve=>setImmediate(resolve));find(els.modal,'Nie').onclick();await new Promise(resolve=>setImmediate(resolve));assert.equal(writes.length,1);assert.deepEqual(Object.keys(writes[0][2].legacy),[]);
+}
+// Quarterly income has every calendar month visible, with only the scheduled ones included.
+writes.length=0;fillIncome('family',true);const quarterly=field('Opakovanie');quarterly.value='quarterly';quarterly.onchange();field('Splatnosť / termín').value='2026-12-25';
+find(els.modal,'Uložiť').onclick();await new Promise(resolve=>setImmediate(resolve));find(els.modal,'Áno').onclick();await Promise.resolve();
+const qRows=all(els.modal).filter(el=>el.className==='backfillEntry'),qChecks=qRows.map(r=>all(r).find(el=>el.tag==='input'&&el.type==='checkbox')),qAmounts=qRows.map(r=>all(r).find(el=>el.tag==='input'&&el.type==='number'));
+assert.equal(qRows.length,12);assert.deepEqual(qChecks.map(c=>c.checked),Array.from({length:12},(_,i)=>(i+1)%3===0));assert.deepEqual(qAmounts.map(n=>n.value),Array.from({length:12},(_,i)=>(i+1)%3===0?'200.00':'0.00'));
+find(els.modal,'Žiadne prijaté').onclick();await Promise.resolve();find(els.modal,'Všetky prijaté').onclick();await Promise.resolve();assert.deepEqual(qChecks.map(c=>c.checked),Array.from({length:12},(_,i)=>(i+1)%3===0));assert.equal(writes.length,0);
+qChecks[0].checked=true;qChecks[0].onchange();assert.equal(qAmounts[0].value,'200.00');qChecks[0].checked=false;qChecks[0].onchange();assert.equal(qAmounts[0].value,'0.00');
+find(els.modal,'Potvrdiť výber').onclick();await new Promise(resolve=>setImmediate(resolve));assert.equal(writes.length,1);assert.deepEqual(Object.keys(writes[0][2].legacy.importedStates),['2026-03-25','2026-06-25','2026-09-25','2026-12-25']);
 console.log('PASS: private/family fixed and variable income backfill and one-time income/expense prompts.');
 // Future income, expenses and events each have an independent, closed disclosure.
 ctx.futureFixture25=[...ctx.fixture23,...['income','payment','task'].map((kind,i)=>({...make('future'+i,'Budúca '+kind,['eva']),kind,details:{name:'Budúca '+kind,amount:10,due:'2027-01-03',freq:'once'}}))];
@@ -310,7 +333,8 @@ assert.match(futureGroups()[1].text,/Budúca payment/);assert.match(futureGroups
 futureGroups()[1].open=true;vm.runInContext('render()',ctx);assert.equal(futureGroups()[1].open,true);assert.equal(futureGroups()[0].open,false);
 // The original Jan-to-current-month payment entry: all 12 months, quarterly amounts only in selected months.
 ctx.details25={due:'2026-12-25',freq:'quarterly',amount:75,months:[]};let captured25=null;ctx.save25=async h=>{captured25=h};
-vm.runInContext("modal.close();backfillUI(details25,[],save25,'payment')",ctx);
+vm.runInContext("modal.close();backfillUI(details25,save25,'payment')",ctx);
+assert.equal(all(els.modal).filter(el=>el.className==='backfillEntry').length,0);find(els.modal,'Áno').onclick();await Promise.resolve();
 const pRows=all(els.modal).filter(el=>el.className==='backfillEntry');assert.equal(pRows.length,12);
 const included=pRows.map(r=>all(r).find(el=>el.tag==='input'&&el.type==='checkbox')),amounts=pRows.map(r=>all(r).find(el=>el.tag==='input'&&el.type==='number'));
 assert.deepEqual(included.map(x=>x.checked),Array.from({length:12},(_,i)=>(i+1)%3===0));
