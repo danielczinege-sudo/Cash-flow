@@ -21,9 +21,27 @@ function showModal(title,...nodes){if(modal.open)return false;modal.replaceChild
 modal.addEventListener('cancel',e=>{if(busy||prompting)e.preventDefault()});
 modal.addEventListener('close',()=>{prompting=false;modal.replaceChildren()});
 async function guarded(fn){if(busy)return;busy=true;try{await fn()}finally{busy=false}}
-function loginUI(){
- root.replaceChildren();const email=input('E-mail','email'),password=input('Heslo','password');password.i.minLength=8;
- root.append(card('Rodinný účet',note('Prihlás sa vlastným e-mailom. Existujúce osobné údaje zostanú na tomto telefóne, kým ich administrátor výslovne neprenesie.'),email.a,password.a,action(button('Prihlásiť',()=>guarded(()=>signInWithEmailAndPassword(auth,email.i.value.trim().toLowerCase(),password.i.value)),'primary'),button('Vytvoriť účet',()=>guarded(async()=>{if(password.i.value.length<8)throw Error('Heslo musí mať aspoň 8 znakov.');const c=await createUserWithEmailAndPassword(auth,email.i.value.trim().toLowerCase(),password.i.value);await sendEmailVerification(c.user);say('Potvrď e-mail cez odkaz, ktorý ti prišiel.')}))),button('Zabudnuté heslo',async()=>{await sendPasswordResetEmail(auth,email.i.value.trim().toLowerCase());say('Ak účet existuje, dostaneš e-mail s obnovou hesla.')})));
+function loginUI(prefill=''){
+ root.replaceChildren();
+ const email=input('E-mail','email',prefill),password=input('Heslo','password');
+ email.i.autocomplete='email';email.i.required=true;password.i.autocomplete='current-password';password.i.required=true;
+ root.append(card('Rodinný účet',note('Prihlás sa vlastným e-mailom.'),email.a,password.a,
+ action(button('Prihlásiť',()=>guarded(async()=>{if(!email.i.reportValidity()||!password.i.reportValidity())return;await signInWithEmailAndPassword(auth,email.i.value.trim().toLowerCase(),password.i.value)}),'primary'),button('Vytvoriť účet',()=>registrationUI(email.i.value))),
+ button('Zabudnuté heslo',async()=>{if(!email.i.reportValidity())return;await sendPasswordResetEmail(auth,email.i.value.trim().toLowerCase());say('Ak účet existuje, dostaneš e-mail s obnovou hesla.')})));
+}
+function registrationUI(prefill=''){
+ root.replaceChildren();say('Vytvor si nový účet pre Cash Flow.');
+ const email=input('E-mail','email',prefill),password=input('Heslo','password'),repeat=input('Zopakuj heslo','password');
+ email.i.autocomplete='email';email.i.required=true;
+ for(const field of [password.i,repeat.i]){field.autocomplete='new-password';field.required=true;field.minLength=8}
+ const create=button('Vytvoriť účet',()=>guarded(async()=>{
+  if(!email.i.reportValidity())return;
+  if(password.i.value.length<8){say('Heslo musí mať aspoň 8 znakov.',true);password.i.focus();return}
+  if(password.i.value!==repeat.i.value){say('Heslá sa nezhodujú. Zadaj rovnaké heslo dvakrát.',true);repeat.i.focus();return}
+  create.disabled=true;
+  try{const c=await createUserWithEmailAndPassword(auth,email.i.value.trim().toLowerCase(),password.i.value);await sendEmailVerification(c.user);say('Potvrď e-mail cez odkaz, ktorý ti prišiel.')}finally{create.disabled=false}
+ }),'primary');
+ root.append(card('Vytvoriť účet',email.a,password.a,note('Heslo musí mať aspoň 8 znakov.'),repeat.a,action(button('Späť na prihlásenie',()=>{say('Nie si prihlásený.');loginUI(email.i.value)}),create)));
 }
 function verifyUI(){root.replaceChildren(card('Overenie e-mailu',note('Pred prístupom k finančným údajom over svoj e-mail.'),t('p',user.email),action(button('Poslať overovací e-mail',()=>sendEmailVerification(user)),button('E-mail som overil',async()=>{await user.reload();await user.getIdToken(true);await session(user)},'primary'),button('Odhlásiť',()=>signOut(auth)))))}
 function joinUI(){
