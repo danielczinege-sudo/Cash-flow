@@ -40,3 +40,24 @@ export function rightsFromRows(rows){
  for(const r of rows){if(r.see||r.confirm||r.edit)rights.readers.push(r.uid);if(r.confirm)rights.confirmers.push(r.uid);if(r.edit)rights.editors.push(r.uid)}
  return rights;
 }
+
+export function familyOverview(items,states,uid,admin,day=today()){
+ const visible=items.filter(x=>!x.details.archived&&permissions(x,uid,admin).see);
+ const month=day.slice(0,7),end=month+'-31';
+ const ready=visible.every(x=>Object.hasOwn(states,x.id));
+ const all=visible.flatMap(item=>Object.hasOwn(states,item.id)?occurrences(item,end,states[item.id]).map(o=>({...o,item})):[]).sort((a,b)=>a.due.localeCompare(b.due));
+ const unpaid=all.filter(o=>o.item.kind==='payment'&&!o.paid);
+ const current=unpaid.filter(o=>o.due.startsWith(month)),past=unpaid.filter(o=>o.due.slice(0,7)<month);
+ const incomes=all.filter(o=>o.item.kind==='income'&&o.due.startsWith(month));
+ const tasks=all.filter(o=>o.item.kind==='task'&&!o.paid);
+ const horizonDate=date(day);horizonDate.setFullYear(horizonDate.getFullYear()+1);
+ const horizon=iso(horizonDate);
+ const upcoming=visible.flatMap(item=>{
+  if(!Object.hasOwn(states,item.id))return [];
+  const until=item.details.due>horizon?item.details.due:horizon;
+  const next=occurrences(item,until,states[item.id]).find(o=>o.due>end&&!o.paid);
+  return next?[{...next,item}]:[];
+ }).sort((a,b)=>a.due.localeCompare(b.due));
+ const sum=rows=>rows.reduce((s,o)=>s+o.amount,0);
+ return {visible,ready,current,past,incomes,tasks,upcoming,currentTotal:sum(current),pastTotal:sum(past),incomeTotal:sum(incomes.filter(o=>o.paid))};
+}

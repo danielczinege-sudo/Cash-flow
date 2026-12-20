@@ -20,3 +20,17 @@ assert.deepEqual(permissions(r,'d',true),{see:true,confirm:true,edit:true});
 const income=normalizeLegacy({name:'Príjem',due:'2026-11-03',freq:'monthly',months:{'2026-11':123}},'income');
 assert.equal(occurrences(income,'2026-12-31')[0].amount,123);
 console.log('PASS: historical payments, current recurrence, date, user-specific rights, imported history, income.');
+
+const {familyOverview}=await import('./family-model.mjs');
+const shared={...p,id:'shared',readers:['eva'],confirmers:[],editors:[]};
+const privateItem={...p,id:'hidden',readers:[],confirmers:[],editors:[]};
+const future={...normalizeLegacy({name:'Budúca',amount:40,due:'2027-01-03',freq:'once'},'payment'),id:'future',readers:['eva'],confirmers:['eva'],editors:[]};
+const available={shared:{},hidden:{},future:{}};
+const eva=familyOverview([shared,privateItem,future],available,'eva',false,'2026-12-20');
+assert.deepEqual(eva.visible.map(x=>x.id),['shared','future']);
+assert.equal(eva.pastTotal,95.22);assert.equal(eva.currentTotal,95.22);assert.equal(eva.upcoming.some(x=>x.item.id==='future'),true);
+assert.equal(eva.ready,true);
+assert.equal(familyOverview([shared],{},'eva',false,'2026-12-20').ready,false);
+assert.equal(familyOverview([shared,privateItem],available,'admin',true,'2026-12-20').currentTotal,190.44);
+assert.equal(familyOverview([privateItem],{},'eva',false,'2026-12-20').visible.length,0);
+console.log('PASS: family dashboard, role filtering, paid state readiness, past/current/future amounts.');
