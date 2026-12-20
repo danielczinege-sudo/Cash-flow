@@ -36,6 +36,27 @@ export function occurrences(item,until,states={}){
  for(const [due,state] of Object.entries({...l.importedStates,...states}))if(validDate(due)&&due<=until){const base=rows.get(due)||{due,amount:d.amount};rows.set(due,{...base,...state,due})}
  return [...rows.values()].sort((a,b)=>a.due.localeCompare(b.due));
 }
+// Dates from January through today, anchored to the entered due date.
+export function backfillDates(details,day=today()){
+ const {due,freq,months=[]}=details;
+ if(!validDate(due)||!validDate(day)||!['weekly','monthly','quarterly','halfyear','yearly','custom'].includes(freq))return [];
+ const year=day.slice(0,4),start=year+'-01-01',dates=new Set();
+ const step={monthly:1,quarterly:3,halfyear:6,yearly:12}[freq];
+ const anchorMonth=Number(due.slice(0,4))*12+Number(due.slice(5,7)),anchorDay=Number(due.slice(8,10));
+ if(freq==='weekly'){
+  const utc=s=>Date.parse(s+'T00:00:00Z');
+  for(let ms=utc(start);ms<=utc(day);ms+=86400000){const key=new Date(ms).toISOString().slice(0,10);if(key<due&&(utc(due)-ms)%604800000===0)dates.add(key)}
+ }else{
+  for(let m=1;m<=Number(day.slice(5,7));m++){
+   const key=monthDue(year+'-'+String(m).padStart(2,'0'),anchorDay);
+   const scheduled=freq==='custom'?months.map(Number).includes(m):(anchorMonth-(Number(year)*12+m))%step===0;
+   if(scheduled&&key<due&&key<=day)dates.add(key);
+  }
+ }
+ // After the starting date use the same recurrence engine as the normal overview.
+ if(due<=day)for(const o of occurrences({kind:'payment',details,legacy:{}},day))if(o.due>=start)dates.add(o.due);
+ return [...dates].sort();
+}
 export function rightsFromRows(rows){
  const rights={readers:[],confirmers:[],editors:[]};
  for(const r of rows){if(r.see||r.confirm||r.edit)rights.readers.push(r.uid);if(r.confirm)rights.confirmers.push(r.uid);if(r.edit)rights.editors.push(r.uid)}

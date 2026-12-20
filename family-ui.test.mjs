@@ -100,6 +100,15 @@ vm.runInContext("items=currentItems;render()",ctx);assert.deepEqual(scopeGroups(
 vm.runInContext("states['same']={'2026-12-03':{paid:true,amount:20}};states['private:same']={'2026-12-03':{paid:true,amount:20}};render()",ctx);
 assert.deepEqual(scopeGroups(),['all','private','family']);
 vm.runInContext("states['same']={};states['private:same']={};render()",ctx);
+const futureItem={...personal,scope:'private',ownerUid:'eva',id:'private:future',docId:'future',details:{...personal.details,due:'2026-12-25'}};
+ctx.futureItem=futureItem;
+const futureRow=vm.runInContext("occurrenceRow(futureItem,{due:'2026-12-25',amount:20,paid:false},permissions(futureItem,user.uid,false))",ctx);
+assert.match(futureRow.text,/Potvrdiť úhradu/);
+find(futureRow,'Potvrdiť úhradu').onclick();await Promise.resolve();
+assert.match(els.modal.text,/Kedy bola platba uhradená/);
+const futureDate=els.modal.children.flatMap(x=>x.children).flatMap(x=>x.children).flatMap(x=>x.children).find(x=>x.tag==='input'&&x.type==='date');
+assert.equal(futureDate?.value,'2026-12-20');
+els.modal.close();
 const writes=[];
 ctx.serverTimestamp=()=>0;
 ctx.runTransaction=async(db,fn)=>fn({get:async r=>({exists:()=>!r.path.includes('/states/'),data:()=>({revision:1,details:personal.details})}),set:(r,d)=>writes.push(['set',r.path,d]),update:(r,d)=>writes.push(['update',r.path,d])});
@@ -140,7 +149,17 @@ assert.equal(all(picker).find(el=>el.className==='error monthPickerError').hidde
 frequency.value='monthly';frequency.onchange();assert.equal(picker.hidden,true);
 frequency.value='custom';frequency.onchange();assert.equal(picker.hidden,false);
 find(els.modal,'Uložiť').onclick();await new Promise(resolve=>setImmediate(resolve));
+assert.match(els.modal.text,/Platby od 1. januára/);assert.equal(writes.length,0);
+const backfillRows=all(els.modal).filter(el=>el.className==='backfillEntry');
+assert.ok(backfillRows.length>=4);
+find(els.modal,'Všetky uhradené').onclick();await Promise.resolve();
+const firstDate=all(backfillRows[0]).find(el=>el.tag==='input'&&el.type==='date');
+firstDate.value='2026-01-21';
+find(els.modal,'Potvrdiť výber').onclick();await new Promise(resolve=>setImmediate(resolve));
 assert.equal(writes[0][1],ppath);assert.equal(writes[0][2].details.name,'Nová súkromná');
+assert.equal(Object.values(writes[0][2].legacy.importedStates)[0].paidAt,'2026-01-21');
+assert.ok(Object.values(writes[0][2].legacy.importedStates).every(x=>x.paid));
+
 assert.equal(writes[0][2].readers.length,0);
 assert.equal(writes[0][2].details.freq,'custom');assert.deepEqual(Array.from(writes[0][2].details.months),[1,4,7,10]);
 ctx.savedCustom={...writes[0][2],id:'private:custom',docId:'custom',scope:'private',ownerUid:'eva'};

@@ -52,3 +52,15 @@ assert.equal(rTotals.incomeTotal,100);assert.equal(sTotals.incomeTotal,200);
 for(const k of ['currentTotal','pastTotal','incomeTotal'])assert.equal(totals[k],rTotals[k]+sTotals[k]);
 assert.equal(overviewScope(totals,'private').current.some(x=>x.item.id==='other'),false);
 console.log('PASS: three scoped summaries reconcile, exclude unpaid income and other private accounts.');
+
+const {backfillDates}=await import('./family-model.mjs');
+const due25={due:'2026-12-25',freq:'monthly',amount:10};
+assert.deepEqual(backfillDates(due25,'2026-12-20'),Array.from({length:11},(_,i)=>'2026-'+String(i+1).padStart(2,'0')+'-25'));
+assert.deepEqual(backfillDates({...due25,freq:'custom',months:[1,4,7,10]},'2026-12-20'),['2026-01-25','2026-04-25','2026-07-25','2026-10-25']);
+assert.deepEqual(backfillDates({...due25,freq:'quarterly'},'2026-12-20'),['2026-03-25','2026-06-25','2026-09-25']);
+assert.deepEqual(backfillDates({...due25,freq:'once'},'2026-12-20'),[]);
+assert.deepEqual(backfillDates({due:'2026-01-31',freq:'monthly',amount:10},'2026-04-30'),['2026-01-31','2026-02-28','2026-03-28','2026-04-28']);
+const historic={kind:'payment',details:due25,legacy:{importedStates:{'2026-01-25':{paid:true,paidAt:'2026-01-20',amount:10,actor:'eva'},'2026-02-25':{paid:false,paidAt:'',amount:10,actor:''}}}};
+assert.deepEqual(occurrences(historic,'2026-12-31').map(o=>[o.due,o.paid]),[['2026-01-25',true],['2026-02-25',false],['2026-12-25',false]]);
+assert.equal(occurrences(historic,'2026-12-31',{'2026-12-25':{paid:true,paidAt:'2026-12-20',amount:10}}).at(-1).paid,true);
+console.log('PASS: historical dates, custom and quarterly recurrence, historical paid state and early payment.');
