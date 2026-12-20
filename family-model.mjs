@@ -103,3 +103,32 @@ export function overviewScope(data,scope,privateOnly=false){
  const sum=rows=>rows.reduce((s,o)=>s+o.amount,0);
  return {current,past,incomes,history,paidExpenseTotal:sum(history.filter(o=>o.item.kind==='payment'&&o.reportDate.startsWith(data.month))),currentTotal:sum(current),pastTotal:sum(past),incomeTotal:sum(incomes.filter(o=>o.paid))};
 }
+
+// Annual analysis combines confirmed cash movements with still-unpaid obligations.
+// A confirmed movement is assigned to its actual payment date, never counted again at its due date.
+// The overview's permission-filtered item/history collections are the only report sources.
+export function annualFinance(data,states,scope='all',privateOnly=false,year=data.month.slice(0,4)){
+ const key=String(year),end=key+'-12-31';
+ const months=Array.from({length:12},(_,i)=>({month:key+'-'+String(i+1).padStart(2,'0'),income:0,expense:0,paidExpense:0,plannedExpense:0,balance:0}));
+ const groups=new Map();
+ const matches=item=>scope==='all'||(privateOnly||item.scope==='private')===(scope==='private');
+ const add=(item,date,amount,paid)=>{
+  if(!validDate(date)||!date.startsWith(key+'-'))return;
+  const m=months[Number(date.slice(5,7))-1],value=Math.round(number(amount)*100);
+  if(item.kind==='income'&&paid)m.income+=value;
+  else if(item.kind==='payment'){
+   m.expense+=value;m[paid?'paidExpense':'plannedExpense']+=value;
+   const raw=item.details.category||'Ostatné',category=raw==='Energie a bývanie'?'Bývanie':raw;groups.set(category,(groups.get(category)||0)+value);
+  }
+ };
+ for(const o of data.history)if(matches(o.item))add(o.item,o.reportDate,o.amount,true);
+ for(const item of data.visible){
+  if(item.kind!=='payment'||!matches(item)||!Object.hasOwn(states,item.id))continue;
+  for(const o of occurrences(item,end,states[item.id]))if(!o.paid)add(item,o.due,o.amount,false);
+ }
+ const totals={income:0,expense:0,paidExpense:0,plannedExpense:0,balance:0};
+ for(const m of months){m.balance=m.income-m.expense;for(const k of Object.keys(totals)){totals[k]+=m[k];m[k]/=100}}
+ const categories=[...groups].filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'sk')).map(([name,n])=>({name,amount:n/100,percent:totals.expense?n/totals.expense*100:0}));
+ for(const k of Object.keys(totals))totals[k]/=100;
+ return {year:key,months,totals,categories};
+}

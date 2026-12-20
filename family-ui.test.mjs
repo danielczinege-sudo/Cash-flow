@@ -8,7 +8,7 @@ class El {
  replaceChildren(...nodes){for(const n of this.children){if(n instanceof El)n.parentNode=null}this.children=[];this.append(...nodes)}
  addEventListener(){}
  setAttribute(k,v){this[k]=v}
- querySelectorAll(){return []}
+ querySelectorAll(selector){const key=selector==='details[data-home-group]'?'homeGroup':selector==='details[data-access-group]'?'accessGroup':selector==='details[data-list-group]'?'listGroup':null;return key?this.children.filter(x=>x instanceof El).flatMap(x=>[...(x.tag==='details'&&x.dataset[key]?[x]:[]),...x.querySelectorAll(selector)]):[]}
  showModal(){this.open=true}
  close(){this.open=false}
  get text(){return this.textContent+this.children.map(n=>typeof n==='string'?n:n.text).join(' ')}
@@ -224,6 +224,31 @@ for(const [query,redirect] of [['?from=family',true],['',true],['?mode=personal'
  let target='';vm.runInNewContext(init,{URL,document:{documentElement:{style:{}}},location:{href:'https://example.test/Cash-flow/index.html'+query,replace:u=>target=u}});
  assert.equal(target.includes('family.html'),redirect);
 }
+// Home disclosures start closed even with entries, remain open on a live render and can close again.
+ctx.fixture23=[{...make('bill','Mesačný účet',['eva']),details:{name:'Mesačný účet',amount:60,due:'2026-12-03',freq:'once',category:'Bývanie'}},{...make('income','Výplata',['eva']),kind:'income'},{...make('event','Revízia',['eva']),kind:'task'}];
+vm.runInContext("user={uid:'eva'};me={role:'member',name:'Eva'};family={name:'Rodina'};items=fixture23;states={bill:{},income:{},event:{}};loaded=true;modal.close();promptPaused=true;homeOpen.clear();navigate('home')",ctx);
+const disclosures=()=>els.root.querySelectorAll('details[data-home-group]');
+assert.deepEqual(disclosures().map(d=>[d.dataset.homeGroup,d.open]),[['income',false],['task',false]]);
+assert.match(disclosures()[0].text,/Príjmy tento mesiac.*Výplata/);assert.match(disclosures()[1].text,/Udalosti.*Revízia/);
+disclosures()[0].open=true;vm.runInContext('render()',ctx);assert.equal(disclosures()[0].open,true);assert.equal(disclosures()[1].open,false);
+disclosures()[0].open=false;vm.runInContext('render()',ctx);assert.equal(disclosures()[0].open,false);
+find(els.root,'Analýzy a história').onclick();await Promise.resolve();
+assert.match(els.root.text,/Finančný prehľad · 2026.*Príjmy a výdavky po mesiacoch.*Rozdelenie ročných výdavkov/);
+const table=all(els.root).find(el=>el.tag==='table');assert.equal(table.children[1].children.length,12);
+assert.match(table.text,/December.*0,00.*60,00.*-60,00/);
+assert.match(els.root.text,/Bývanie.*60,00.*100,0 %/);
+assert.equal(all(els.root).find(el=>el.className==='financeTrack').children[0].style,'width:100%');
+assert.equal(gesture(touch(15,100),touch(150,114),touch(150,114),{closest:q=>q.includes('.financeTableScroll')}),false);
+assert.equal(gesture(touch(15,100),touch(150,114)),true);
+assert.match(els.root.text,/Finančný prehľad/);
+vm.runInContext("navigate('items')",ctx);
+const listDisclosures=()=>els.root.querySelectorAll('details[data-list-group]');
+assert.deepEqual(listDisclosures().map(d=>[d.dataset.listGroup,d.open]),[['income',false],['payment',false],['task',false]]);
+assert.match(listDisclosures()[0].text,/Príjmy.*Výplata/);
+const itemHeader=all(listDisclosures()[0]).find(el=>el.className==='itemHeader');assert.equal(itemHeader.children[0].className,'itemName');assert.equal(itemHeader.children[1].className,'amount');assert.match(fs.readFileSync(new URL('./family.html',import.meta.url),'utf8'),/\.itemHeader\{display:grid;grid-template-columns:minmax\(0,1fr\) max-content/);assert.match(listDisclosures()[1].text,/Výdavky.*Mesačný účet/);assert.match(listDisclosures()[2].text,/Udalosti.*Revízia/);
+listDisclosures()[1].open=true;vm.runInContext('render()',ctx);assert.equal(listDisclosures()[1].open,true);assert.equal(listDisclosures()[0].open,false);
+listDisclosures()[1].open=false;vm.runInContext('render()',ctx);assert.equal(listDisclosures()[1].open,false);
+console.log('PASS: collapsible home and list, annual table, negative balance, chart and swipe.');
 const privateContext=vm.createContext({...ctx,location:{search:'?scope=private'},document:ctx.document});
 vm.runInContext(module,privateContext);
 privateContext.fixture=[make('own','Súkromný výdavok',[])];

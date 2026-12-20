@@ -78,3 +78,26 @@ assert.ok(rows.history.every(o=>['retained','oldIncome'].includes(o.item.id)));
 assert.equal(overviewScope(rows,'family').paidExpenseTotal,0);assert.equal(overviewScope(rows,'private').paidExpenseTotal,52);
 assert.equal(rows.ready,true);
 console.log('PASS: archived paid records retained in reports, excluded future/unpaid, private isolation, no transferred duplicates.');
+
+const {annualFinance}=await import('./family-model.mjs');
+const plan=(id,scope,kind,amount,due,category='Bývanie',freq='once')=>({...normalizeLegacy({name:id,due,amount,category,freq},kind),id,scope,ownerUid:scope==='private'?'eva':undefined,readers:['eva'],confirmers:[],editors:[]});
+const rent=plan('rent','family','payment',100,'2026-10-10','Bývanie','monthly');
+const privateRent=plan('personal-rent','private','payment',50,'2026-12-10','Energie a bývanie');
+const early=plan('early','family','payment',70,'2027-01-01','Auto a moto');
+const salary=plan('salary','private','income',1000,'2026-12-01');
+const notReceived=plan('not-received','family','income',400,'2026-12-11');
+const archivedPlan=archived(plan('archived','family','payment',60,'2026-11-11','Auto a moto','monthly'),true);
+const deletedPlan=archived(plan('deleted','family','payment',900,'2026-12-01'),false);
+const hiddenPlan={...plan('other','private','payment',999,'2026-12-01'),ownerUid:'other'};
+const hiddenShared={...plan('not-shared','family','payment',555,'2026-12-01'),readers:[]};
+const event=plan('event','family','task',999,'2026-12-01');
+const reportStates={rent:{'2026-10-10':{paid:true,paidAt:'2026-11-01',amount:100}},'personal-rent':{},early:{'2027-01-01':{paid:true,paidAt:'2026-12-18',amount:70}},salary:{'2026-12-01':{paid:true,paidAt:'2026-12-01',amount:1000}},'not-received':{},archived:{'2026-11-11':{paid:true,paidAt:'2026-11-11',amount:60}},deleted:{'2026-12-01':{paid:true,amount:900}},other:{},'not-shared':{},event:{'2026-12-01':{paid:true,amount:999}}};
+const annualData=familyOverview([rent,privateRent,early,salary,notReceived,archivedPlan,deletedPlan,hiddenPlan,hiddenShared,event],reportStates,'eva',false,'2026-12-20');
+const report=annualFinance(annualData,reportStates),familyReport=annualFinance(annualData,reportStates,'family'),privateReport=annualFinance(annualData,reportStates,'private');
+assert.equal(report.months.length,12);assert.equal(report.months[9].expense,0);assert.equal(report.months[10].expense,260);assert.equal(report.months[11].expense,220);assert.equal(report.months[11].income,1000);assert.equal(report.months[10].balance,-260);
+assert.deepEqual(report.totals,{income:1000,expense:480,paidExpense:230,plannedExpense:250,balance:520});
+assert.deepEqual(report.categories.map(c=>[c.name,c.amount]),[['Bývanie',350],['Auto a moto',130]]);
+assert.ok(Math.abs(report.categories.reduce((n,c)=>n+c.percent,0)-100)<1e-9);
+for(const k of Object.keys(report.totals))assert.equal(report.totals[k],familyReport.totals[k]+privateReport.totals[k]);
+assert.equal(annualFinance(annualData,reportStates,'all',false,'2027').totals.expense,1200); // early payment not repeated next year
+console.log('PASS: yearly report, actual dates, forecast, negative balances, archives, category totals and access scopes.');
