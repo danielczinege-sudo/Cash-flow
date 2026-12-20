@@ -14,7 +14,7 @@ class El {
  get text(){return this.textContent+this.children.map(n=>typeof n==='string'?n:n.text).join(' ')}
 }
 const els=Object.fromEntries(['root','status','modal','familyNav','familyRefresh','privateBack'].map(id=>[id,new El()]));
-const noop=()=>{};const ctx=vm.createContext({...model,URLSearchParams,location:{search:''}, today:()=> '2026-12-20', document:{getElementById:id=>els[id],createElement:tag=>new El(tag),createTextNode:s=>s,addEventListener:noop},window:{addEventListener:noop,scrollTo:noop},initializeApp:()=>({}),getAuth:()=>({}),getFirestore:()=>({}),onAuthStateChanged:noop,setInterval:noop,console,crypto:globalThis.crypto,localStorage:{getItem:()=>null},setTimeout:noop});
+const noop=()=>{};const docEvents={};const ctx=vm.createContext({...model,URLSearchParams,location:{search:''}, today:()=> '2026-12-20', document:{getElementById:id=>els[id],createElement:tag=>new El(tag),createTextNode:s=>s,addEventListener:(name,fn)=>{docEvents[name]=fn}},window:{addEventListener:noop,scrollTo:noop},initializeApp:()=>({}),getAuth:()=>({}),getFirestore:()=>({}),onAuthStateChanged:noop,setInterval:noop,console,crypto:globalThis.crypto,localStorage:{getItem:()=>null},setTimeout:noop});
 const module=fs.readFileSync(new URL('./family.mjs',import.meta.url),'utf8').replace(/^import .*;$/gm,'');
 vm.runInContext(module,ctx);
 const make=(id,name,readers)=>({id,kind:'payment',details:{name,amount:20,due:'2026-12-03',freq:'once'},legacy:{},readers,confirmers:[],editors:[]});
@@ -25,7 +25,27 @@ assert.deepEqual(scopeGroups(),['family']);
 assert.match(els.root.text,/Finančný prehľad/);assert.match(els.root.text,/Viditeľná platba/);assert.doesNotMatch(els.root.text,/Skrytá platba|Potvrdiť úhradu/);
 assert.match(els.familyNav.text,/Prehľad.*Zoznam.*Nastavenia/);assert.match(els.familyNav.text,/Pridať/);
 vm.runInContext("navigate('current')",ctx);assert.match(els.root.text,/Späť.*Neuhradené tento mesiac/);
+const touch=(x,y)=>({identifier:1,clientX:x,clientY:y});
+const gesture=(from,to,move=to,target=null)=>{
+ let prevented=false;
+ docEvents.touchstart({touches:[from],target});
+ docEvents.touchmove({touches:[move],cancelable:true,preventDefault:()=>{prevented=true}});
+ docEvents.touchend({changedTouches:[to],cancelable:true,preventDefault:()=>{prevented=true}});
+ return prevented;
+};
+assert.equal(gesture(touch(15,100),touch(150,114)),true);
+assert.match(els.root.text,/Finančný prehľad/);
+vm.runInContext("navigate('past','family')",ctx);
+assert.equal(gesture(touch(20,100),touch(25,250)),false);
+assert.match(els.root.text,/Rodinné · Neuhradené minulé mesiace/);
+assert.equal(gesture(touch(120,100),touch(250,102)),false);
+assert.match(els.root.text,/Rodinné · Neuhradené minulé mesiace/);
+els.modal.open=true;assert.equal(gesture(touch(15,100),touch(150,110)),false);els.modal.open=false;
+assert.match(els.root.text,/Rodinné · Neuhradené minulé mesiace/);
+assert.equal(gesture(touch(15,100),touch(150,110)),true);assert.match(els.root.text,/Finančný prehľad/);
+
 vm.runInContext("navigate('items')",ctx);assert.match(els.root.text,/Viditeľná platba/);assert.doesNotMatch(els.root.text,/Skrytá platba/);
+assert.equal(gesture(touch(15,100),touch(150,110)),true);assert.match(els.root.text,/Finančný prehľad/);
 vm.runInContext("navigate('home')",ctx);assert.match(els.root.text,/Finančný prehľad/);
 assert.equal(els.privateBack.hidden,true);
 ctx.collection=()=>({});
@@ -99,6 +119,10 @@ vm.runInContext("items=currentItems;render()",ctx);assert.deepEqual(scopeGroups(
 // A paid item still counts as present; section availability is not based on balances.
 vm.runInContext("states['same']={'2026-12-03':{paid:true,amount:20}};states['private:same']={'2026-12-03':{paid:true,amount:20}};render()",ctx);
 assert.deepEqual(scopeGroups(),['all','private','family']);
+vm.runInContext("navigate('current')",ctx);
+assert.match(els.root.text,/Tento mesiac neevidujem žiadne neuhradené platby/);
+assert.equal(gesture(touch(15,100),touch(150,110)),true);
+assert.match(els.root.text,/Finančný prehľad/);
 vm.runInContext("states['same']={};states['private:same']={};render()",ctx);
 const futureItem={...personal,scope:'private',ownerUid:'eva',id:'private:future',docId:'future',details:{...personal.details,due:'2026-12-25'}};
 ctx.futureItem=futureItem;

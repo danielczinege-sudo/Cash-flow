@@ -1,13 +1,13 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js';
 import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut} from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js';
 import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,query,where,onSnapshot,writeBatch,setDoc,deleteDoc,updateDoc,runTransaction,serverTimestamp,Timestamp} from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js';
-import {today,validDate,number,normalizeLegacy,occurrences,permissions,rightsFromRows,familyOverview,overviewScope,backfillDates} from './family-model.mjs?version=v2026.12.20.19';
+import {today,validDate,number,normalizeLegacy,occurrences,permissions,rightsFromRows,familyOverview,overviewScope,backfillDates} from './family-model.mjs?version=v2026.12.20.20';
 const app=initializeApp({apiKey:'AIzaSyDZIJ7wQMIZnn4RvHh-hUrVSOkT4wvxU1k',authDomain:'cash-flow-f98f2.firebaseapp.com',projectId:'cash-flow-f98f2',storageBucket:'cash-flow-f98f2.firebasestorage.app',messagingSenderId:'1064310364541',appId:'1:1064310364541:web:eeb622ccad675af1265414'},'cash-flow-family');
 const auth=getAuth(app),db=getFirestore(app),root=document.getElementById('root'),status=document.getElementById('status'),modal=document.getElementById('modal'),nav=document.getElementById('familyNav');
 const accessOpen=new Set();
 const privateMode=new URLSearchParams(location.search).get('scope')==='private';
 document.getElementById('privateBack').hidden=!privateMode;
-const scopeLink=(personal,label)=>{const a=t('a',label,'button accountLink');a.href='./family.html?version=v2026.12.20.19'+(personal?'&scope=private':'&join=1');return a};
+const scopeLink=(personal,label)=>{const a=t('a',label,'button accountLink');a.href='./family.html?version=v2026.12.20.20'+(personal?'&scope=private':'&join=1');return a};
 let user=null,fid='',family=null,me=null,members=[],items=[],states={},selected=new Set(),stops=[],stateStops={family:[],private:[]},scopeLoaded={family:false,private:false},epoch=0,loaded=false,busy=false,activeSection='home',drillScope='all',prompting=false,promptPaused=false;
 const t=(tag,text='',cls='')=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 const button=(text,fn,cls='')=>{const b=t('button',text,cls);b.type='button';b.onclick=()=>{Promise.resolve().then(fn).catch(fail)};return b};
@@ -18,7 +18,7 @@ const input=(label,type='text',value='')=>{const a=t('div'),id='f-'+crypto.rando
 const select=(label,choices,value)=>{const a=t('div'),id='f-'+crypto.randomUUID(),l=t('label',label),i=t('select');l.htmlFor=id;i.id=id;for(const [v,n] of choices){const o=t('option',n);o.value=v;i.append(o)}i.value=value;a.append(l,i);return {a,i}};
 const FREQUENCIES=[['once','Jednorazovo'],['weekly','Týždenne'],['monthly','Mesačne'],['quarterly','Štvrťročne'],['halfyear','Polročne'],['yearly','Ročne'],['custom','Vlastné mesiace']];
 const frequencyLabel=v=>FREQUENCIES.find(([key])=>key===v)?.[1]||(v?'Neznáme opakovanie':'');
-const localLink=()=>{const a=t('a','Osobné údaje na tomto zariadení','button accountLink');a.href='./index.html?mode=personal&version=v2026.12.20.19';return a};
+const localLink=()=>{const a=t('a','Osobné údaje na tomto zariadení','button accountLink');a.href='./index.html?mode=personal&version=v2026.12.20.20';return a};
 const note=s=>t('p',s,'note'),money=v=>number(v).toLocaleString('sk-SK',{style:'currency',currency:'EUR'}),fmt=d=>validDate(d)?d.split('-').reverse().join('. '):'—';
 const isAdmin=()=>privateMode||me?.role==='admin',privateItemsRef=()=>collection(db,'personalCashFlowV1',user.uid,'items'),profile=()=>doc(db,'familyProfileV1',user.uid),base=()=>doc(db,'familyV1',fid),col=n=>collection(base(),n),itemRef=x=>{if(isPrivateItem(x)){if(x.ownerUid&&x.ownerUid!==user.uid)throw Error('Prístup zamietnutý.');return doc(privateItemsRef(),x.docId||x.id)}return doc(col('items'),x.docId||x.id)},memberRef=uid=>doc(col('members'),uid);
 const isPrivateItem=x=>privateMode||x.scope==='private';
@@ -70,12 +70,12 @@ async function session(u){
  if(!u){say('Nie si prihlásený.');loginUI();return}
  if(!u.emailVerified){say('Čaká sa na overenie e-mailu.');verifyUI();return}
  if(privateMode){
-  const existing=await getDocFromServer(profile());if(token!==epoch)return;if(existing.exists()){const membership=await getDocFromServer(doc(db,'familyV1',existing.data().familyId,'members',u.uid));if(token!==epoch)return;if(membership.exists()){location.replace('./family.html?version=v2026.12.20.19&join=1');return}}
+  const existing=await getDocFromServer(profile());if(token!==epoch)return;if(existing.exists()){const membership=await getDocFromServer(doc(db,'familyV1',existing.data().familyId,'members',u.uid));if(token!==epoch)return;if(membership.exists()){location.replace('./family.html?version=v2026.12.20.20&join=1');return}}
   try{localStorage.setItem('cf-private-selected:'+u.uid,'1')}catch{}
   family={name:'Moje súkromné položky'};me={role:'admin',name:u.email};fid='private:'+u.uid;watchItems(privateItemsRef(),token,'private');render();return;
  }
  say('Načítavam rodinný účet…');const p=await getDocFromServer(profile());if(token!==epoch)return;
- if(!p.exists()){let standalone=false;try{standalone=localStorage.getItem('cf-private-selected:'+u.uid)==='1'}catch{}if(standalone&&!new URLSearchParams(location.search).has('join')){location.replace('./family.html?version=v2026.12.20.19&scope=private');return}say('Vyber rodinný účet.');joinUI();return}
+ if(!p.exists()){let standalone=false;try{standalone=localStorage.getItem('cf-private-selected:'+u.uid)==='1'}catch{}if(standalone&&!new URLSearchParams(location.search).has('join')){location.replace('./family.html?version=v2026.12.20.20&scope=private');return}say('Vyber rodinný účet.');joinUI();return}
  fid=p.data().familyId;const mine=await getDocFromServer(memberRef(u.uid));if(token!==epoch)return;
  if(!mine.exists()){say('Nemáš prístup k tejto rodine.');joinUI();return}
  me=mine.data();const fs=await getDocFromServer(base());if(token!==epoch)return;family=fs.data();
@@ -116,6 +116,35 @@ function navigate(section,scope='all'){
  activeSection=section;drillScope=scope;render();window.scrollTo(0,0);
  if(section==='home'||section==='items')autoPrompt();
 }
+// PWA navigation is internal: a browser history gesture alone cannot return from a detail.
+let backSwipe=null;
+const swipeAllowed=()=>!!user&&!!family&&!busy&&!modal.open&&['current','past','items','settings'].includes(activeSection);
+const swipeStillValid=()=>backSwipe&&swipeAllowed()&&backSwipe.section===activeSection&&backSwipe.scope===drillScope&&backSwipe.epoch===epoch;
+document.addEventListener('touchstart',ev=>{
+ backSwipe=null;
+ if(!swipeAllowed()||ev.touches.length!==1||ev.target?.closest?.('input,textarea,select,[contenteditable]'))return;
+ const touch=ev.touches[0];
+ if(touch.clientX>=0&&touch.clientX<=56)backSwipe={id:touch.identifier,x:touch.clientX,y:touch.clientY,section:activeSection,scope:drillScope,epoch};
+},{passive:true});
+document.addEventListener('touchmove',ev=>{
+ if(!swipeStillValid()||ev.touches.length!==1){backSwipe=null;return}
+ const touch=ev.touches[0],dx=touch.clientX-backSwipe.x,dy=touch.clientY-backSwipe.y;
+ if(touch.identifier!==backSwipe.id||dx<-12||Math.abs(dy)>Math.max(20,Math.abs(dx)*.8)){backSwipe=null;return}
+ // Suppress horizontal browser navigation only for a deliberate rightward swipe.
+ if(dx>12&&Math.abs(dy)<dx*.6&&ev.cancelable)ev.preventDefault();
+},{passive:false});
+document.addEventListener('touchend',ev=>{
+ if(!swipeStillValid()){backSwipe=null;return}
+ const start=backSwipe;backSwipe=null;
+ const touch=Array.from(ev.changedTouches).find(t=>t.identifier===start.id);
+ if(!touch)return;
+ const dx=touch.clientX-start.x,dy=touch.clientY-start.y;
+ if(dx>=75&&Math.abs(dy)<Math.max(38,dx*.45)){
+  if(ev.cancelable)ev.preventDefault();
+  navigate('home');
+ }
+},{passive:false});
+document.addEventListener('touchcancel',()=>{backSwipe=null},{passive:true});
 function renderNav(admin){
  nav.hidden=false;
  const entries=[['home','⌂','Prehľad'],['items','☷','Zoznam'],...((admin||!privateMode)?[['add','＋','Pridať']]:[]),['settings','⚙','Nastavenia']];
@@ -477,7 +506,7 @@ async function shareChooser(){
   content.replaceChildren(t('p','Položky sa nepodarilo načítať. '+message,'error'),action(button('Späť',()=>modal.close()),button('Skúsiť znova',()=>{modal.close();setTimeout(shareChooser,0)},'primary')));
  }
 }
-document.getElementById('familyRefresh').addEventListener('click',()=>location.replace('./family.html?version=v2026.12.20.19&refresh='+Date.now()+(privateMode?'&scope=private':'')));
+document.getElementById('familyRefresh').addEventListener('click',()=>location.replace('./family.html?version=v2026.12.20.20&refresh='+Date.now()+(privateMode?'&scope=private':'')));
 onAuthStateChanged(auth,u=>session(u).catch(fail));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){promptPaused=false;autoPrompt()}});
 window.addEventListener('pageshow',autoPrompt);setInterval(autoPrompt,3000);
