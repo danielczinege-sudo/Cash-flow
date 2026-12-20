@@ -38,3 +38,17 @@ const moved={...p,legacy:{...p.legacy,importedStates:{'2026-11-03':{paid:true,pa
 assert.equal(occurrences(moved,'2026-12-31').find(o=>o.due==='2026-11-03').paid,true);
 assert.equal(occurrences(moved,'2026-12-31',{'2026-11-03':{paid:false,revision:1}}).find(o=>o.due==='2026-11-03').paid,false);
 console.log('PASS: shared private payment keeps its history; later family status takes precedence.');
+
+const {overviewScope}=await import('./family-model.mjs');
+const own={...shared,id:'own',scope:'private',ownerUid:'eva',readers:[],confirmers:[],editors:[]};
+const other={...own,id:'other',ownerUid:'someone'};
+const earned=(id,scope,amount)=>({...normalizeLegacy({name:id,due:'2026-12-01',freq:'once',amount},'income'),id,scope,ownerUid:scope==='private'?'eva':undefined,readers:['eva'],confirmers:[],editors:[]});
+const a=earned('incomeR','family',100),b=earned('incomeS','private',200),c=earned('unpaid','family',500);
+const totals=familyOverview([shared,own,other,a,b,c],{shared:{},own:{},other:{},incomeR:{'2026-12-01':{paid:true,amount:100}},incomeS:{'2026-12-01':{paid:true,amount:200}},unpaid:{}},'eva',true,'2026-12-20');
+const rTotals=overviewScope(totals,'family'),sTotals=overviewScope(totals,'private');
+assert.equal(rTotals.currentTotal,95.22);assert.equal(sTotals.currentTotal,95.22);
+assert.equal(rTotals.pastTotal,95.22);assert.equal(sTotals.pastTotal,95.22);
+assert.equal(rTotals.incomeTotal,100);assert.equal(sTotals.incomeTotal,200);
+for(const k of ['currentTotal','pastTotal','incomeTotal'])assert.equal(totals[k],rTotals[k]+sTotals[k]);
+assert.equal(overviewScope(totals,'private').current.some(x=>x.item.id==='other'),false);
+console.log('PASS: three scoped summaries reconcile, exclude unpaid income and other private accounts.');

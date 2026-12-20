@@ -73,6 +73,22 @@ assert.match(els.root.text,/S Vlastná platba/);
 assert.doesNotMatch(els.root.text,/Cudzia rodinná platba/);
 assert.equal(vm.runInContext("familyOverview(items,states,user.uid,isAdmin(),'2026-12-20').currentTotal",ctx),40);
 assert.equal(vm.runInContext("items.length",ctx),2);
+const groups=els.root.children.flatMap(x=>x.children).filter(x=>x.dataset?.financeScope);
+assert.deepEqual(groups.map(x=>x.dataset.financeScope),['all','private','family']);
+assert.match(groups[0].text,/Celkové.*40,00/);
+assert.match(groups[1].text,/Súkromné.*20,00/);
+assert.match(groups[2].text,/Rodinné.*20,00/);
+for(const [group,expected,excluded] of [[groups[1],'Vlastná platba','Rodinná platba'],[groups[2],'Rodinná platba','Vlastná platba']]){
+ const button=group.children[1].children[0];
+ button.onclick();await Promise.resolve();
+ assert.match(els.root.text,new RegExp(expected));assert.doesNotMatch(els.root.text,new RegExp(excluded));
+ assert.match(els.root.text,/Späť/);
+ vm.runInContext("navigate('home')",ctx);
+}
+vm.runInContext("navigate('current','all')",ctx);assert.match(els.root.text,/Rodinná platba.*Vlastná platba|Vlastná platba.*Rodinná platba/);
+vm.runInContext("navigate('past','private')",ctx);assert.match(els.root.text,/Súkromné · Neuhradené minulé mesiace/);
+vm.runInContext("navigate('home')",ctx);
+
 assert.equal(vm.runInContext("permissions(items.find(x=>x.scope==='private'),'other',true).see",ctx),false);
 const writes=[];
 ctx.serverTimestamp=()=>0;

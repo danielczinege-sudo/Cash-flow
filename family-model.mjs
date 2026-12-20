@@ -62,3 +62,12 @@ export function familyOverview(items,states,uid,admin,day=today()){
  const sum=rows=>rows.reduce((s,o)=>s+o.amount,0);
  return {visible,ready,current,past,incomes,tasks,upcoming,currentTotal:sum(current),pastTotal:sum(past),incomeTotal:sum(incomes.filter(o=>o.paid))};
 }
+
+// Split only already-visible occurrences, so access and paid-state rules remain identical.
+export function overviewScope(data,scope,privateOnly=false){
+ if(scope==='all')return data;
+ const matches=o=>(privateOnly||o.item.scope==='private')===(scope==='private');
+ const current=data.current.filter(matches),past=data.past.filter(matches),incomes=data.incomes.filter(matches);
+ const sum=rows=>rows.reduce((s,o)=>s+o.amount,0);
+ return {current,past,incomes,currentTotal:sum(current),pastTotal:sum(past),incomeTotal:sum(incomes.filter(o=>o.paid))};
+}
