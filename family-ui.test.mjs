@@ -20,6 +20,8 @@ vm.runInContext(module,ctx);
 const make=(id,name,readers)=>({id,kind:'payment',details:{name,amount:20,due:'2026-12-03',freq:'once'},legacy:{},readers,confirmers:[],editors:[]});
 ctx.fixture=[make('visible','Viditeľná platba',['eva']),make('hidden','Skrytá platba',[])];
 vm.runInContext("user={uid:'eva'};me={role:'member',name:'Eva'};family={name:'Rodina'};items=fixture;states={visible:{},hidden:{}};loaded=true;render()",ctx);
+const scopeGroups=()=>els.root.children.flatMap(x=>x.children).filter(x=>x.dataset?.financeScope).map(x=>x.dataset.financeScope);
+assert.deepEqual(scopeGroups(),['family']);
 assert.match(els.root.text,/Finančný prehľad/);assert.match(els.root.text,/Viditeľná platba/);assert.doesNotMatch(els.root.text,/Skrytá platba|Potvrdiť úhradu/);
 assert.match(els.familyNav.text,/Prehľad.*Zoznam.*Nastavenia/);assert.match(els.familyNav.text,/Pridať/);
 vm.runInContext("navigate('current')",ctx);assert.match(els.root.text,/Späť.*Neuhradené tento mesiac/);
@@ -90,6 +92,14 @@ vm.runInContext("navigate('past','private')",ctx);assert.match(els.root.text,/S�
 vm.runInContext("navigate('home')",ctx);
 
 assert.equal(vm.runInContext("permissions(items.find(x=>x.scope==='private'),'other',true).see",ctx),false);
+const currentItems=vm.runInContext('items',ctx);ctx.currentItems=currentItems;
+vm.runInContext("items=currentItems.filter(x=>x.scope==='private');render()",ctx);assert.deepEqual(scopeGroups(),['private']);
+vm.runInContext("items=[];render()",ctx);assert.deepEqual(scopeGroups(),['all']);
+vm.runInContext("items=currentItems;render()",ctx);assert.deepEqual(scopeGroups(),['all','private','family']);
+// A paid item still counts as present; section availability is not based on balances.
+vm.runInContext("states['same']={'2026-12-03':{paid:true,amount:20}};states['private:same']={'2026-12-03':{paid:true,amount:20}};render()",ctx);
+assert.deepEqual(scopeGroups(),['all','private','family']);
+vm.runInContext("states['same']={};states['private:same']={};render()",ctx);
 const writes=[];
 ctx.serverTimestamp=()=>0;
 ctx.runTransaction=async(db,fn)=>fn({get:async r=>({exists:()=>!r.path.includes('/states/'),data:()=>({revision:1,details:personal.details})}),set:(r,d)=>writes.push(['set',r.path,d]),update:(r,d)=>writes.push(['update',r.path,d])});
@@ -131,7 +141,7 @@ const privateContext=vm.createContext({...ctx,location:{search:'?scope=private'}
 vm.runInContext(module,privateContext);
 privateContext.fixture=[make('own','Súkromný výdavok',[])];
 vm.runInContext("user={uid:'eva'};me={role:'admin',name:'Eva'};family={name:'Moje súkromné položky'};items=fixture;states={own:{}};loaded=true;render()",privateContext);
-assert.match(els.root.text,/Súkromný výdavok/);assert.match(els.root.text,/Len pre teba/);assert.equal(els.privateBack.hidden,false);assert.match(fs.readFileSync(new URL('./family.html',import.meta.url),'utf8'),/id="privateBack"[^>]+>← Späť do rodinného prehľadu/);
+assert.deepEqual(scopeGroups(),['private']);assert.match(els.root.text,/Súkromný výdavok/);assert.match(els.root.text,/Len pre teba/);assert.equal(els.privateBack.hidden,false);assert.match(fs.readFileSync(new URL('./family.html',import.meta.url),'utf8'),/id="privateBack"[^>]+>← Späť do rodinného prehľadu/);
 vm.runInContext("navigate('items')",privateContext);assert.doesNotMatch(els.root.text,/Prístupy/);
 console.log('PASS: member dashboard, nav, drilldown, access restrictions, private back link, sharing button, combined dashboard and write routing, privacy, loading, and live snapshots.');
 
