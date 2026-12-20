@@ -1,7 +1,7 @@
 name: Family Firestore tests
 on:
   push:
-    branches: [family-accounts]
+    branches: [family-accounts, family-private-v2026.12.20.13]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,7 +18,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: node family-model.test.mjs && node --check family.mjs
+      - run: node family-model.test.mjs && node family-ui.test.mjs && node --check family.mjs
       - name: Run isolated Firestore rules tests
         run: |
           mkdir -p "$RUNNER_TEMP/cash-family-test"
