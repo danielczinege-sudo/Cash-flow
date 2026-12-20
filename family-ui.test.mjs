@@ -127,9 +127,28 @@ const amountLabel=all(els.modal).find(el=>el.tag==='label'&&el.textContent==='Su
 all(els.modal).find(el=>el.id===amountLabel.htmlFor).value='25';
 ctx.setDoc=async(r,d)=>writes.push(['create',r.path,d]);
 writes.length=0;
+const picker=all(els.modal).find(el=>el.tag==='fieldset');
+assert.equal(picker.hidden,true);
+const frequency=all(els.modal).find(el=>el.tag==='select'&&el.children.some(o=>o.value==='custom'));
+frequency.value='custom';frequency.onchange();assert.equal(picker.hidden,false);
+const months=all(picker).filter(el=>el.tag==='input');
+assert.equal(months.length,12);assert.match(picker.text,/Január.*Február.*Marec.*Apríl.*Máj.*Jún.*Júl.*August.*September.*Október.*November.*December/);
+find(els.modal,'Uložiť').onclick();await new Promise(resolve=>setImmediate(resolve));
+assert.equal(writes.length,0);assert.equal(all(picker).find(el=>el.className==='error monthPickerError').hidden,false);
+for(const value of ['1','4','7','10']){const checkbox=months.find(m=>m.value===value);checkbox.checked=true;checkbox.onchange()}
+assert.equal(all(picker).find(el=>el.className==='error monthPickerError').hidden,true);
+frequency.value='monthly';frequency.onchange();assert.equal(picker.hidden,true);
+frequency.value='custom';frequency.onchange();assert.equal(picker.hidden,false);
 find(els.modal,'Uložiť').onclick();await new Promise(resolve=>setImmediate(resolve));
 assert.equal(writes[0][1],ppath);assert.equal(writes[0][2].details.name,'Nová súkromná');
 assert.equal(writes[0][2].readers.length,0);
+assert.equal(writes[0][2].details.freq,'custom');assert.deepEqual(Array.from(writes[0][2].details.months),[1,4,7,10]);
+ctx.savedCustom={...writes[0][2],id:'private:custom',docId:'custom',scope:'private',ownerUid:'eva'};
+vm.runInContext('editItem(savedCustom)',ctx);
+const editedPicker=all(els.modal).find(el=>el.tag==='fieldset');assert.equal(editedPicker.hidden,false);
+assert.deepEqual(all(editedPicker).filter(el=>el.tag==='input'&&el.checked).map(el=>Number(el.value)),[1,4,7,10]);
+els.modal.close();
+
 vm.runInContext("clearListeners()",ctx);assert.equal(listeners.size,0);
 // Old personal URLs enter the family dashboard; explicit personal mode remains local.
 const init=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
