@@ -16,6 +16,7 @@ export function normalizeLegacy(raw,kind){
  return {kind,details,legacy:JSON.parse(JSON.stringify(raw))};
 }
 export function permissions(row,uid,isAdmin){
+ if(row.scope==='private'){const own=row.ownerUid===uid;return {see:own,confirm:own,edit:own}}
  return {see:isAdmin||row.readers.includes(uid),confirm:isAdmin||row.confirmers.includes(uid),edit:isAdmin||row.editors.includes(uid)};
 }
 export function occurrences(item,until,states={}){
