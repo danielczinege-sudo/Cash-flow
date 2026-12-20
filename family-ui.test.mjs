@@ -6,15 +6,15 @@ class El {
  constructor(tag='div'){this.tag=tag;this.children=[];this.textContent='';this.dataset={};this.hidden=false;this.open=false;this.classList={toggle(){}}}
  append(...nodes){for(const n of nodes){if(n instanceof El)n.parentNode=this;this.children.push(n)}}
  replaceChildren(...nodes){for(const n of this.children){if(n instanceof El)n.parentNode=null}this.children=[];this.append(...nodes)}
- addEventListener(){}
+ addEventListener(name,fn){(this.events??={})[name]=fn}
  setAttribute(k,v){this[k]=v}
  querySelectorAll(selector){const key=selector==='details[data-home-group]'?'homeGroup':selector==='details[data-access-group]'?'accessGroup':selector==='details[data-list-group]'?'listGroup':null;return key?this.children.filter(x=>x instanceof El).flatMap(x=>[...(x.tag==='details'&&x.dataset[key]?[x]:[]),...x.querySelectorAll(selector)]):[]}
  showModal(){this.open=true}
  close(){this.open=false}
  get text(){return this.textContent+this.children.map(n=>typeof n==='string'?n:n.text).join(' ')}
 }
-const els=Object.fromEntries(['root','status','modal','familyNav','familyRefresh','privateBack'].map(id=>[id,new El()]));
-const noop=()=>{};const docEvents={};const ctx=vm.createContext({...model,URLSearchParams,location:{search:''}, today:()=> '2026-12-20', document:{getElementById:id=>els[id],createElement:tag=>new El(tag),createTextNode:s=>s,addEventListener:(name,fn)=>{docEvents[name]=fn}},window:{addEventListener:noop,scrollTo:noop},initializeApp:()=>({}),getAuth:()=>({}),getFirestore:()=>({}),onAuthStateChanged:noop,setInterval:noop,console,crypto:globalThis.crypto,localStorage:{getItem:()=>null},setTimeout:noop});
+const els=Object.fromEntries(['root','status','modal','familyNav','familyRefresh','familyPullNotice','privateBack'].map(id=>[id,new El()]));
+const noop=()=>{};const docEvents={},storage=new Map(),refreshURLs=[];const ctx=vm.createContext({...model,URLSearchParams,location:{search:'',replace:url=>refreshURLs.push(url)}, today:()=> '2026-12-20', document:{getElementById:id=>els[id],createElement:tag=>new El(tag),createTextNode:s=>s,addEventListener:(name,fn)=>{docEvents[name]=fn}},window:{addEventListener:noop,scrollTo:noop,scrollY:0},initializeApp:()=>({}),getAuth:()=>({}),getFirestore:()=>({}),onAuthStateChanged:noop,setInterval:noop,console,crypto:globalThis.crypto,localStorage:{getItem:()=>null},sessionStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},fetch:async()=>({ok:true,text:async()=>'<title>Cash Flow – Rodinný účet</title>'}),setTimeout:noop});
 const module=fs.readFileSync(new URL('./family.mjs',import.meta.url),'utf8').replace(/^import .*;$/gm,'');
 vm.runInContext(module,ctx);
 const make=(id,name,readers)=>({id,kind:'payment',details:{name,amount:20,due:'2026-12-03',freq:'once'},legacy:{},readers,confirmers:[],editors:[]});
@@ -36,7 +36,7 @@ const gesture=(from,to,move=to,target=null)=>{
 assert.equal(gesture(touch(15,100),touch(150,114)),true);
 assert.match(els.root.text,/Finančný prehľad/);
 vm.runInContext("navigate('past','family')",ctx);
-assert.equal(gesture(touch(20,100),touch(25,250)),false);
+ctx.window.scrollY=100;assert.equal(gesture(touch(20,100),touch(25,250)),false);ctx.window.scrollY=0;
 assert.match(els.root.text,/Rodinné · Neuhradené minulé mesiace/);
 assert.equal(gesture(touch(120,100),touch(250,102)),false);
 assert.match(els.root.text,/Rodinné · Neuhradené minulé mesiace/);
@@ -249,6 +249,49 @@ const itemHeader=all(listDisclosures()[0]).find(el=>el.className==='itemHeader')
 listDisclosures()[1].open=true;vm.runInContext('render()',ctx);assert.equal(listDisclosures()[1].open,true);assert.equal(listDisclosures()[0].open,false);
 listDisclosures()[1].open=false;vm.runInContext('render()',ctx);assert.equal(listDisclosures()[1].open,false);
 console.log('PASS: collapsible home and list, annual table, negative balance, chart and swipe.');
+// A vertical pull at the top refreshes exactly once; a short/diagonal pull or scroll does not.
+vm.runInContext("modal.close();promptPaused=true;navigate('finance','family')",ctx);
+assert.equal(gesture(touch(180,120),touch(180,150)),true);assert.equal(refreshURLs.length,0);
+assert.equal(gesture(touch(180,100),touch(270,210)),false);assert.equal(refreshURLs.length,0);
+ctx.window.scrollY=90;assert.equal(gesture(touch(180,100),touch(180,220)),false);assert.equal(refreshURLs.length,0);ctx.window.scrollY=0;
+assert.equal(gesture(touch(180,100),touch(180,220),touch(180,180),{closest:q=>q.includes('input')}),false);assert.equal(refreshURLs.length,0);
+els.modal.open=true;assert.equal(gesture(touch(180,100),touch(180,220)),false);els.modal.close();
+docEvents.touchstart({touches:[touch(180,100)]});docEvents.touchmove({touches:[touch(180,190)],cancelable:true,preventDefault:noop});assert.match(els.familyPullNotice.text,/Pusti pre obnovenie/);docEvents.touchcancel();assert.equal(els.familyPullNotice.hidden,true);assert.equal(refreshURLs.length,0);
+assert.equal(gesture(touch(180,100),touch(180,220)),true);await new Promise(resolve=>setImmediate(resolve));assert.equal(refreshURLs.length,1);
+const refreshUrl=refreshURLs[0];assert.match(refreshUrl,/v2026\.12\.20\.24&refresh=/);assert.match(els.familyPullNotice.text,/Načítavam/);
+const saved=JSON.parse([...storage.values()][0]);assert.equal(saved.section,'finance');assert.equal(saved.scope,'family');assert.equal(saved.uid,'eva');
+ctx.location.search=refreshUrl.slice(refreshUrl.indexOf('?'));vm.runInContext("refreshing=false;activeSection='home';drillScope='all';restoreRefreshView(user);render()",ctx);assert.equal(vm.runInContext('activeSection',ctx),'finance');assert.equal(vm.runInContext('drillScope',ctx),'family');assert.equal(storage.size,0);
+// Header refresh uses the same operation, preserves scroll and never discards an open modal.
+ctx.window.scrollY=222;vm.runInContext("navigate('items')",ctx);listDisclosures()[0].open=true;
+els.familyRefresh.events.click();await new Promise(resolve=>setImmediate(resolve));assert.equal(refreshURLs.length,2);const saved2=JSON.parse([...storage.values()][0]);assert.equal(saved2.scroll,222);assert.equal(saved2.section,'items');assert.deepEqual(saved2.list,['income']);ctx.window.scrollY=0;
+ctx.location.search=refreshURLs[1].slice(refreshURLs[1].indexOf('?'));vm.runInContext("refreshing=false;activeSection='home';restoreRefreshView({uid:'someone-else'})",ctx);assert.equal(vm.runInContext('activeSection',ctx),'home');assert.equal(storage.size,0);
+ctx.fetch=async()=>({ok:false});await vm.runInContext('refreshFamily()',ctx);assert.equal(refreshURLs.length,2);assert.equal(els.familyRefresh.disabled,false);assert.match(els.status.text,/Obnovenie sa nepodarilo/);
+console.log('PASS: pull-to-refresh, single navigation, scroll restoration snapshot, button, offline and isolation.');
+
+// New income history is offered to both scopes. Fixed amounts are prefilled, variable sums are entered separately.
+const field=(label)=>{const l=all(els.modal).find(el=>el.tag==='label'&&el.textContent===label);return all(els.modal).find(el=>el.id===l.htmlFor)};
+function fillIncome(scope,variable){
+ vm.runInContext("modal.close();promptPaused=true;members=[{uid:'eva',name:'Eva',role:'member'}];editItem(null)",ctx);
+ const kind=field('Typ');kind.value='income';kind.onchange();const selection=field('Položka patrí do');selection.value=scope;selection.onchange();
+ field('Názov').value='Mzda';field('Suma (€)').value='200';field('Splatnosť / termín').value='2026-12-20';const freq=field('Opakovanie');freq.value='monthly';freq.onchange();
+ const variableLabel=all(els.modal).find(el=>el.className==='check variableIncome');assert.equal(variableLabel.hidden,false);variableLabel.children[0].checked=variable;
+}
+for(const [scope,variable] of [['private',false],['family',true]]){
+ writes.length=0;fillIncome(scope,variable);find(els.modal,'Uložiť').onclick();await new Promise(resolve=>setImmediate(resolve));assert.match(els.modal.text,/Príjmy od 1. januára/);assert.equal(writes.length,0);
+ const rows=all(els.modal).filter(el=>el.className==='backfillEntry');assert.equal(rows.length,12);
+ const nums=rows.map(r=>all(r).find(el=>el.tag==='input'&&el.type==='number')),checks=rows.map(r=>all(r).find(el=>el.tag==='input'&&el.type==='checkbox'));
+ assert.ok(checks.every(c=>!c.checked));assert.ok(nums.every(n=>n.value=== (variable?'':200)));
+ checks[0].checked=true;checks[0].onchange();checks[2].checked=true;checks[2].onchange();nums[0].value='210';nums[2].value='220';
+ find(els.modal,'Potvrdiť výber').onclick();await new Promise(resolve=>setImmediate(resolve));assert.equal(writes.length,1);assert.equal(writes[0][1],scope==='private'?ppath:fpath);const savedIncome=writes[0][2];assert.equal(savedIncome.kind,'income');assert.equal(savedIncome.details.variable,variable);
+ assert.deepEqual(Object.keys(savedIncome.legacy.importedStates),['2026-01-20','2026-03-20']);assert.ok(Object.values(savedIncome.legacy.importedStates).every(x=>x.paid));assert.equal(savedIncome.legacy.importedStates['2026-01-20'].amount,210);
+}
+// One-time expenses and receipts are asked about, but never generate recurring history.
+for(const kind of ['payment','income']){
+ writes.length=0;vm.runInContext("modal.close();editItem(null)",ctx);const type=field('Typ');type.value=kind;type.onchange();field('Názov').value='Jednorazová položka';field('Suma (€)').value='35';field('Splatnosť / termín').value='2026-12-25';
+ find(els.modal,'Uložiť').onclick();await new Promise(resolve=>setImmediate(resolve));assert.match(els.modal.text,/jednorazov/i);assert.equal(writes.length,0);assert.equal(all(els.modal).filter(el=>el.className==='backfillEntry').length,1);
+ find(els.modal,'Nie, ešte nie').onclick();await new Promise(resolve=>setImmediate(resolve));assert.equal(writes.length,1);assert.equal(Object.keys(writes[0][2].legacy).length,0);
+}
+console.log('PASS: private/family fixed and variable income backfill and one-time income/expense prompts.');
 const privateContext=vm.createContext({...ctx,location:{search:'?scope=private'},document:ctx.document});
 vm.runInContext(module,privateContext);
 privateContext.fixture=[make('own','Súkromný výdavok',[])];
