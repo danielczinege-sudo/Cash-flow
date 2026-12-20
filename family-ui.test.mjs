@@ -170,6 +170,8 @@ listeners.get(ppath)(snap(entry('same',archived)));
 listeners.get(ppath+'/same/states')(snap(entry('2026-12-03',{paid:true,paidAt:'2026-12-03',amount:20})));
 vm.runInContext("render()",ctx);assert.doesNotMatch(els.root.text,/Vlastná platba/);
 vm.runInContext("navigate('history','private')",ctx);assert.match(els.root.text,/Analýzy a história.*Vlastná platba.*Archivované/);assert.doesNotMatch(els.root.text,/Zmeniť na neuhradené/);
+assert.equal(els.root.children.at(-1).textContent,'← Späť');assert.equal(walk(els.root).filter(x=>x.textContent==='← Späť').length,1);
+find(els.root,'← Späť').onclick();await Promise.resolve();assert.equal(vm.runInContext('activeSection',ctx),'home');vm.runInContext("navigate('history','private')",ctx);
 listeners.get(ppath)(snap(entry('same',{...archived,details:{...archived.details,archiveHistory:false}})));
 assert.doesNotMatch(els.root.text,/Vlastná platba/);
 listeners.get(ppath)(snap(entry('same',personal)));
@@ -241,6 +243,9 @@ const table=all(els.root).find(el=>el.tag==='table');assert.equal(table.children
 assert.match(table.text,/December.*0,00.*60,00.*-60,00/);
 assert.match(els.root.text,/Bývanie.*60,00.*100,0 %/);
 assert.equal(all(els.root).find(el=>el.className==='financeTrack').children[0].style,'width:100%');
+assert.equal(els.root.children.at(-1).textContent,'← Späť');assert.equal(walk(els.root).filter(x=>x.textContent==='← Späť').length,1);
+find(els.root,'← Späť').onclick();await Promise.resolve();assert.equal(vm.runInContext('activeSection',ctx),'home');
+find(els.root,'Analýzy a história').onclick();await Promise.resolve();
 assert.equal(gesture(touch(15,100),touch(150,114),touch(150,114),{closest:q=>q.includes('.financeTableScroll')}),false);
 assert.equal(gesture(touch(15,100),touch(150,114)),true);
 assert.match(els.root.text,/Finančný prehľad/);
@@ -261,7 +266,7 @@ assert.equal(gesture(touch(180,100),touch(180,220),touch(180,180),{closest:q=>q.
 els.modal.open=true;assert.equal(gesture(touch(180,100),touch(180,220)),false);els.modal.close();
 docEvents.touchstart({touches:[touch(180,100)]});docEvents.touchmove({touches:[touch(180,190)],cancelable:true,preventDefault:noop});assert.match(els.familyPullNotice.text,/Pusti pre obnovenie/);docEvents.touchcancel();assert.equal(els.familyPullNotice.hidden,true);assert.equal(refreshURLs.length,0);
 assert.equal(gesture(touch(180,100),touch(180,220)),true);await new Promise(resolve=>setImmediate(resolve));assert.equal(refreshURLs.length,1);
-const refreshUrl=refreshURLs[0];assert.match(refreshUrl,/v2026\.12\.20\.25&refresh=/);assert.match(els.familyPullNotice.text,/Načítavam/);
+const refreshUrl=refreshURLs[0];assert.match(refreshUrl,/v2026\.12\.20\.26&refresh=/);assert.match(els.familyPullNotice.text,/Načítavam/);
 const saved=JSON.parse([...storage.values()][0]);assert.equal(saved.section,'finance');assert.equal(saved.scope,'family');assert.equal(saved.uid,'eva');
 ctx.location.search=refreshUrl.slice(refreshUrl.indexOf('?'));vm.runInContext("refreshing=false;activeSection='home';drillScope='all';restoreRefreshView(user);render()",ctx);assert.equal(vm.runInContext('activeSection',ctx),'finance');assert.equal(vm.runInContext('drillScope',ctx),'family');assert.equal(storage.size,0);
 // Header refresh uses the same operation, preserves scroll and never discards an open modal.
