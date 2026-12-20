@@ -13,6 +13,8 @@ const card=(title,...nodes)=>{const a=t('section','','card');if(title)a.append(t
 const action=(...nodes)=>{const a=t('div','','actions');a.append(...nodes);return a};
 const input=(label,type='text',value='')=>{const a=t('div'),id='f-'+crypto.randomUUID(),l=t('label',label),i=t('input');l.htmlFor=id;i.id=id;i.type=type;i.value=value;a.append(l,i);return {a,i}};
 const select=(label,choices,value)=>{const a=t('div'),id='f-'+crypto.randomUUID(),l=t('label',label),i=t('select');l.htmlFor=id;i.id=id;for(const [v,n] of choices){const o=t('option',n);o.value=v;i.append(o)}i.value=value;a.append(l,i);return {a,i}};
+const FREQUENCIES=[['once','Jednorazovo'],['weekly','Týždenne'],['monthly','Mesačne'],['quarterly','Štvrťročne'],['halfyear','Polročne'],['yearly','Ročne'],['custom','Vlastné mesiace']];
+const frequencyLabel=v=>FREQUENCIES.find(([key])=>key===v)?.[1]||(v?'Neznáme opakovanie':'');
 const note=s=>t('p',s,'note'),money=v=>number(v).toLocaleString('sk-SK',{style:'currency',currency:'EUR'}),fmt=d=>validDate(d)?d.split('-').reverse().join('. '):'—';
 const isAdmin=()=>me?.role==='admin',profile=()=>doc(db,'familyProfileV1',user.uid),base=()=>doc(db,'familyV1',fid),col=n=>collection(base(),n),itemRef=id=>doc(col('items'),id),memberRef=uid=>doc(col('members'),uid);
 function say(message,error=false){status.textContent=message;status.classList.toggle('error',error)}
@@ -101,7 +103,7 @@ function render(){
   const area=card(title);const list=items.filter(x=>x.kind===kind);if(!list.length)area.append(note('Žiadne položky.'));
   for(const x of list){
    const rights=permissions(x,uid,admin),a=t('article','','card');a.append(row(t('h3',x.details.name),t('span',kind==='task'?'':money(x.details.amount),'amount')));
-   a.append(note([x.details.category,x.details.freq,fmt(x.details.due)].filter(Boolean).join(' · ')));
+   a.append(note([x.details.category,frequencyLabel(x.details.freq),fmt(x.details.due)].filter(Boolean).join(' · ')));
    if(x.details.notes)a.append(note(x.details.notes));
    const os=occurrences(x,end,states[x.id]);const unpaid=os.filter(o=>!o.paid),paid=os.filter(o=>o.paid).slice().reverse();
    if(states[x.id]===undefined)a.append(note('Načítavam stavy…'));
@@ -168,7 +170,7 @@ async function updateItem(x,patch){
 }
 function editItem(x){
  if(!x&&!isAdmin())return;
- const d=x?.details||{},name=input('Názov','text',d.name||''),amount=input('Suma (€)','number',d.amount??''),due=input('Splatnosť / termín','date',d.due||today()),category=input('Kategória','text',d.category||''),notes=input('Poznámka','text',d.notes||''),freq=select('Opakovanie',[['once','Jednorazovo'],['weekly','Týždenne'],['monthly','Mesačne'],['quarterly','Štvrťročne'],['halfyear','Polročne'],['yearly','Ročne'],['custom','Vlastné mesiace']],d.freq||'once'),kind=select('Typ',[['payment','Výdavok'],['income','Príjem'],['task','Udalosť']],x?.kind||'payment'),months=input('Vlastné mesiace (napr. 1,4,7,10)','text',(d.months||[]).join(','));
+ const d=x?.details||{},name=input('Názov','text',d.name||''),amount=input('Suma (€)','number',d.amount??''),due=input('Splatnosť / termín','date',d.due||today()),category=input('Kategória','text',d.category||''),notes=input('Poznámka','text',d.notes||''),freq=select('Opakovanie',FREQUENCIES,d.freq||'once'),kind=select('Typ',[['payment','Výdavok'],['income','Príjem'],['task','Udalosť']],x?.kind||'payment'),months=input('Vlastné mesiace (napr. 1,4,7,10)','text',(d.months||[]).join(','));
  amount.i.min=0;amount.i.step='.01';kind.i.disabled=!!x;
  const rights=!x?rightsUI():null,fields=[kind.a,name.a,amount.a,due.a,freq.a,months.a,category.a,notes.a];if(rights)fields.push(t('h3','Kto má prístup?'),rights.area);
  showModal(x?'Upraviť položku':'Nová položka',...fields,action(button('Zrušiť',()=>modal.close()),button('Uložiť',()=>guarded(async()=>{
@@ -225,7 +227,7 @@ function renderAccessGroups(b){
 }
 function renderSettings(){
  const admin=isAdmin();const a=card('Členovia rodiny');
- for(const m of members){const r=t('div','','memberRow');r.append(row(t('b',m.name),t('span',m.role==='admin'?'Admin':'Člen','pill')),note(m.email));if(admin&&m.uid!==user.uid&&m.uid!==family.ownerUid)r.append(action(button(m.role==='admin'?'Odobrať admin práva':'Urobiť administrátora',()=>guarded(()=>updateDoc(memberRef(m.uid),{role:m.role==='admin'?'member':'admin'}))),button('Odobrať prístup',()=>guarded(async()=>{if(confirm('Odobrať prístup člena '+m.name+'?'))await deleteDoc(memberRef(m.uid))}),'danger')));a.append(r)}
+ for(const m of members){const r=t('div','','memberRow');r.append(row(t('b',m.name),t('span',m.role==='admin'?'Administrátor':'Člen','pill')),note(m.email));if(admin&&m.uid!==user.uid&&m.uid!==family.ownerUid)r.append(action(button(m.role==='admin'?'Odobrať práva administrátora':'Urobiť administrátora',()=>guarded(()=>updateDoc(memberRef(m.uid),{role:m.role==='admin'?'member':'admin'}))),button('Odobrať prístup',()=>guarded(async()=>{if(confirm('Odobrať prístup člena '+m.name+'?'))await deleteDoc(memberRef(m.uid))}),'danger')));a.append(r)}
  if(admin){const email=input('E-mail pozývaného člena','email');a.append(email.a,button('Vytvoriť pozvánku',()=>guarded(async()=>{
   if(!email.i.value.includes('@'))throw Error('Zadaj e-mail člena.');
   const id=crypto.randomUUID();await setDoc(doc(col('invites'),id),{email:email.i.value.trim().toLowerCase(),expiresAt:Timestamp.fromMillis(Date.now()+7*86400000)});
