@@ -26,7 +26,7 @@ function loginUI(prefill=''){
  root.replaceChildren();
  const email=input('E-mail','email',prefill),password=input('Heslo','password');
  email.i.autocomplete='email';email.i.required=true;password.i.autocomplete='current-password';password.i.required=true;
- root.append(card('Rodinný účet',note('Prihlás sa vlastným e-mailom.'),email.a,password.a,
+ root.append(card('Prihlásenie',note('Prihlás sa vlastným e-mailom alebo si vytvor účet.'),email.a,password.a,
  action(button('Prihlásiť',()=>guarded(async()=>{if(!email.i.reportValidity()||!password.i.reportValidity())return;await signInWithEmailAndPassword(auth,email.i.value.trim().toLowerCase(),password.i.value)}),'primary'),button('Vytvoriť účet',()=>registrationUI(email.i.value))),
  button('Zabudnuté heslo',async()=>{if(!email.i.reportValidity())return;await sendPasswordResetEmail(auth,email.i.value.trim().toLowerCase());say('Ak účet existuje, dostaneš e-mail s obnovou hesla.')})));
 }
