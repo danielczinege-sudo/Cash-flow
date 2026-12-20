@@ -32,7 +32,7 @@ export function occurrences(item,until,states={}){
   if((!last||cursor.slice(0,7)>last)&&!rows.has(cursor))put(cursor,d.amount,!!(l.paid||l.done)&&cursor===l.due);
   const next=advance(cursor,d.freq,d.months||[]);if(next<=cursor)break;cursor=next;
  }}
- for(const [due,state] of Object.entries(states))if(validDate(due)&&due<=until){const base=rows.get(due)||{due,amount:d.amount};rows.set(due,{...base,...state,due})}
+ for(const [due,state] of Object.entries({...l.importedStates,...states}))if(validDate(due)&&due<=until){const base=rows.get(due)||{due,amount:d.amount};rows.set(due,{...base,...state,due})}
  return [...rows.values()].sort((a,b)=>a.due.localeCompare(b.due));
 }
 export function rightsFromRows(rows){

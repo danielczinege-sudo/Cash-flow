@@ -22,3 +22,11 @@ Emulátor: v izolovanom testovacom priečinku s Node nainštalujte firebase, @fi
 - Import je ručný, po položkách s deterministickým ID; opakovanie rovnakých údajov nevytvorí duplicitu. Uchováva sa pôvodný záznam vrátane histórie; najprv je viditeľný iba pre adminov. Pred importom exportujte lokálnu zálohu.
 - Členovia sa odhlasujú samostatne; finančné cloudové dáta sa neukladajú do pôvodného localStorage. Offline rodinný režim nie je podporovaný.
 - Pilotný rodinný prehľad a editácia sú oddelené od kompletnej osobnej obrazovky. Ešte chýba plná integrácia všetkých pôvodných funkcií (podrobné polia, úplný finančný prehľad, udalosti, notifikácie, export rodinných údajov), iOS testovanie a overenie bezpečnostných pravidiel. Pôvodný režim zostáva nedotknutý.
+
+
+## Pripravená verzia v2026.12.20.13 – súkromný a rodinný účet (testovacia vetva)
+- Predvolená rodinná obrazovka zostáva zachovaná. Prechod na súkromný prehľad je v hlavičke; samostatný používateľ môže pristupovať k súkromnému účtu bez rodiny.
+- `personalCashFlowV1/{uid}/items` a ich stavy sú dostupné len overenému vlastníkovi UID. Pravidlá sú oddelené od administrátorov rodiny. Nevytvárať všeobecné allow nad týmito kolekciami.
+- Po pripojení/zmene členstva sa na prehľade ponúkne výber lokálnych a súkromných položiek. Každý člen vyberá svoje údaje, predvolene sú všetky súkromné. Pri zdieľaní sa predvolí čítanie a potvrdzovanie pre aktuálnych členov; administrátori vidia všetky rodinné položky. Lokálna záloha sa nemení. Sprístupnenie presunie súkromnú položku do rodinnej aktívnej evidencie a archivuje súkromný originál v jednej transakcii. História zostáva zachovaná. Existujúce rodinné položky sa automaticky neduplikujú ani nezlučujú.
+- Oprávnenia sa rozširujú tak, aby overený člen rodiny mohol vytvoriť novú rodinnú položku s vlastným čítaním, potvrdením a editáciou. Existujúce položky a role nemeníme automaticky.
+- Pred nasadením treba spustiť rozšírený `family-rules.test.mjs` proti Firestore emulátoru, overiť pravidlá produkčného projektu (najmä žiadne širšie allow pre nové cesty), následne otestovať reálne dva testovacie účty, súbeh a migráciu. Bez týchto testov sa vetva nesmie publikovať do main ani nasadiť jej pravidlá do produkcie.

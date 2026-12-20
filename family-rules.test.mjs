@@ -32,6 +32,22 @@ try{
  await assertFails(getDoc(item(kid)));await assertFails(getDoc(state(kid)));
  await assertSucceeds(updateDoc(item(mom),{details:{...data.details,name:'New'},updatedBy:'mom',updatedAt:serverTimestamp(),revision:3}));
  await assertFails(updateDoc(item(mom),{details:{...data.details,archived:true},updatedBy:'mom',updatedAt:serverTimestamp(),revision:4}));
+ // Owner-only personal data: even a family admin cannot read or edit.
+ const privatePath='personalCashFlowV1/mom/items/private', priv=d=>doc(d,privatePath), privState=d=>doc(d,privatePath+'/states/2026-12-03');
+ const personal={...data,readers:[],confirmers:[],editors:[],updatedBy:'mom',updatedAt:serverTimestamp()};
+ await assertSucceeds(setDoc(priv(mom),personal));
+ await assertSucceeds(getDoc(priv(mom)));
+ await assertFails(getDoc(priv(admin)));await assertFails(getDoc(priv(kid)));await assertFails(getDoc(priv(unverified)));
+ await assertFails(getDocs(collection(admin,'personalCashFlowV1/mom/items')));
+ await assertFails(setDoc(priv(admin),{...personal,updatedBy:'owner'}));
+ await assertFails(setDoc(privState(mom),s));
+ const pay=writeBatch(mom);pay.set(privState(mom),s);pay.update(priv(mom),{revision:2,updatedBy:'mom',updatedAt:serverTimestamp()});await assertSucceeds(pay.commit());
+ await assertFails(getDoc(privState(admin)));await assertFails(getDoc(privState(kid)));
+ const share=writeBatch(mom);share.set(doc(mom,p+'/items/shared'),{...data,readers:['mom','kid'],confirmers:['mom','kid'],editors:['mom'],updatedBy:'mom',updatedAt:serverTimestamp()});
+ share.update(priv(mom),{details:{...personal.details,archived:true},revision:3,updatedBy:'mom',updatedAt:serverTimestamp()});await assertSucceeds(share.commit());
+ await assertSucceeds(getDoc(doc(kid,p+'/items/shared')));await assertFails(getDoc(priv(admin)));
+ await assertFails(setDoc(doc(outsider,p+'/items/bad'),{...data,readers:['outsider'],confirmers:['outsider'],editors:['outsider'],updatedBy:'outsider',updatedAt:serverTimestamp()}));
  await assertSucceeds(deleteDoc(member(admin,'mom')));await assertFails(getDoc(item(mom)));await assertFails(getDoc(state(mom)));
  console.log('PASS: emulator permission matrix, bootstrap, invite, revocation, per-item rights and actor integrity');
 }finally{await env.cleanup()}
+

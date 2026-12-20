@@ -34,3 +34,7 @@ assert.equal(familyOverview([shared],{},'eva',false,'2026-12-20').ready,false);
 assert.equal(familyOverview([shared,privateItem],available,'admin',true,'2026-12-20').currentTotal,190.44);
 assert.equal(familyOverview([privateItem],{},'eva',false,'2026-12-20').visible.length,0);
 console.log('PASS: family dashboard, role filtering, paid state readiness, past/current/future amounts.');
+const moved={...p,legacy:{...p.legacy,importedStates:{'2026-11-03':{paid:true,paidAt:'2026-12-20',amount:95.22,actor:'eva'}}}};
+assert.equal(occurrences(moved,'2026-12-31').find(o=>o.due==='2026-11-03').paid,true);
+assert.equal(occurrences(moved,'2026-12-31',{'2026-11-03':{paid:false,revision:1}}).find(o=>o.due==='2026-11-03').paid,false);
+console.log('PASS: shared private payment keeps its history; later family status takes precedence.');
