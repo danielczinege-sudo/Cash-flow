@@ -1,12 +1,13 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js';
 import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut} from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js';
 import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,query,where,onSnapshot,writeBatch,setDoc,deleteDoc,updateDoc,runTransaction,serverTimestamp,Timestamp} from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js';
-import {today,validDate,number,normalizeLegacy,occurrences,permissions,rightsFromRows,familyOverview} from './family-model.mjs?version=v2026.12.20.13';
+import {today,validDate,number,normalizeLegacy,occurrences,permissions,rightsFromRows,familyOverview} from './family-model.mjs?version=v2026.12.20.14';
 const app=initializeApp({apiKey:'AIzaSyDZIJ7wQMIZnn4RvHh-hUrVSOkT4wvxU1k',authDomain:'cash-flow-f98f2.firebaseapp.com',projectId:'cash-flow-f98f2',storageBucket:'cash-flow-f98f2.firebasestorage.app',messagingSenderId:'1064310364541',appId:'1:1064310364541:web:eeb622ccad675af1265414'},'cash-flow-family');
 const auth=getAuth(app),db=getFirestore(app),root=document.getElementById('root'),status=document.getElementById('status'),modal=document.getElementById('modal'),nav=document.getElementById('familyNav');
 const accessOpen=new Set();
 const privateMode=new URLSearchParams(location.search).get('scope')==='private';
-const scopeLink=(personal,label)=>{const a=t('a',label,'button accountLink');a.href='./family.html?version=v2026.12.20.13'+(personal?'&scope=private':'&join=1');return a};
+document.getElementById('privateBack').hidden=!privateMode;
+const scopeLink=(personal,label)=>{const a=t('a',label,'button accountLink');a.href='./family.html?version=v2026.12.20.14'+(personal?'&scope=private':'&join=1');return a};
 let user=null,fid='',family=null,me=null,members=[],items=[],states={},selected=new Set(),stops=[],stateStops=[],epoch=0,loaded=false,busy=false,activeSection='home',prompting=false,promptPaused=false;
 const t=(tag,text='',cls='')=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 const button=(text,fn,cls='')=>{const b=t('button',text,cls);b.type='button';b.onclick=()=>{Promise.resolve().then(fn).catch(fail)};return b};
@@ -17,7 +18,7 @@ const input=(label,type='text',value='')=>{const a=t('div'),id='f-'+crypto.rando
 const select=(label,choices,value)=>{const a=t('div'),id='f-'+crypto.randomUUID(),l=t('label',label),i=t('select');l.htmlFor=id;i.id=id;for(const [v,n] of choices){const o=t('option',n);o.value=v;i.append(o)}i.value=value;a.append(l,i);return {a,i}};
 const FREQUENCIES=[['once','Jednorazovo'],['weekly','Týždenne'],['monthly','Mesačne'],['quarterly','Štvrťročne'],['halfyear','Polročne'],['yearly','Ročne'],['custom','Vlastné mesiace']];
 const frequencyLabel=v=>FREQUENCIES.find(([key])=>key===v)?.[1]||(v?'Neznáme opakovanie':'');
-const localLink=()=>{const a=t('a','Osobné údaje na tomto zariadení','button accountLink');a.href='./index.html?mode=personal&version=v2026.12.20.13';return a};
+const localLink=()=>{const a=t('a','Osobné údaje na tomto zariadení','button accountLink');a.href='./index.html?mode=personal&version=v2026.12.20.14';return a};
 const note=s=>t('p',s,'note'),money=v=>number(v).toLocaleString('sk-SK',{style:'currency',currency:'EUR'}),fmt=d=>validDate(d)?d.split('-').reverse().join('. '):'—';
 const isAdmin=()=>privateMode||me?.role==='admin',privateItemsRef=()=>collection(db,'personalCashFlowV1',user.uid,'items'),profile=()=>doc(db,'familyProfileV1',user.uid),base=()=>doc(db,'familyV1',fid),col=n=>collection(base(),n),itemRef=id=>doc(privateMode?privateItemsRef():col('items'),id),memberRef=uid=>doc(col('members'),uid);
 function say(message,error=false){status.textContent=message;status.classList.toggle('error',error)}
@@ -25,7 +26,7 @@ function fail(e){console.error(e);say('Akciu sa nepodarilo dokončiť. '+(e?.cod
 function clearListeners(){nav.hidden=true;nav.replaceChildren();for(const f of [...stops,...stateStops])f();stops=[];stateStops=[];items=[];states={};members=[];me=null;family=null;loaded=false;selected.clear();accessOpen.clear();if(modal.open)modal.close();prompting=false}
 function showModal(title,...nodes){if(modal.open)return false;modal.replaceChildren(t('h2',title),...nodes);modal.showModal();return true}
 modal.addEventListener('cancel',e=>{if(busy||prompting)e.preventDefault()});
-modal.addEventListener('close',()=>{prompting=false;modal.replaceChildren()});
+modal.addEventListener('close',()=>{prompting=false;delete modal.dataset.purpose;modal.replaceChildren()});
 async function guarded(fn){if(busy)return;busy=true;try{await fn()}finally{busy=false}}
 function loginUI(prefill=''){
  root.replaceChildren();
@@ -70,7 +71,7 @@ async function session(u){
   family={name:'Moje súkromné položky'};me={role:'admin',name:u.email};fid='private:'+u.uid;watchItems(privateItemsRef(),token);render();return;
  }
  say('Načítavam rodinný účet…');const p=await getDocFromServer(profile());if(token!==epoch)return;
- if(!p.exists()){let standalone=false;try{standalone=localStorage.getItem('cf-private-selected:'+u.uid)==='1'}catch{}if(standalone&&!new URLSearchParams(location.search).has('join')){location.replace('./family.html?version=v2026.12.20.13&scope=private');return}say('Vyber rodinný účet.');joinUI();return}
+ if(!p.exists()){let standalone=false;try{standalone=localStorage.getItem('cf-private-selected:'+u.uid)==='1'}catch{}if(standalone&&!new URLSearchParams(location.search).has('join')){location.replace('./family.html?version=v2026.12.20.14&scope=private');return}say('Vyber rodinný účet.');joinUI();return}
  fid=p.data().familyId;const mine=await getDocFromServer(memberRef(u.uid));if(token!==epoch)return;
  if(!mine.exists()){say('Nemáš prístup k tejto rodine.');joinUI();return}
  me=mine.data();const fs=await getDocFromServer(base());if(token!==epoch)return;family=fs.data();
@@ -87,7 +88,7 @@ function watchItems(q,token){
  const u=user;stops.push(onSnapshot(q,{includeMetadataChanges:true},s=>{
   if(token!==epoch||s.metadata.fromCache)return;
   for(const stop of stateStops)stop();stateStops=[];states={};
-  if(modal.open&&!busy)modal.close();
+  if(modal.open&&!busy&&modal.dataset.purpose!=='share')modal.close();
   items=s.docs.map(d=>({id:d.id,...d.data()})).filter(x=>!x.details.archived&&permissions(x,u.uid,isAdmin()).see);
   loaded=true;
   for(const x of items)stateStops.push(onSnapshot(collection(itemRef(x.id),'states'),{includeMetadataChanges:true},ss=>{
@@ -133,7 +134,7 @@ function renderHome(data){
   const a=section?button('',()=>navigate(section)):t('div');
   a.append(t('small',label),t('strong',money(value)));grid.append(a);
  }
- if(needsShareChoice())root.append(card('Chceš spojiť svoje údaje s rodinou?',note('Rozhodni, ktoré položky zostanú iba tvoje a ktoré zdieľaš.'),button('Vybrať položky',()=>guarded(shareChooser),'primary wide'),button('Neskôr',()=>{try{localStorage.setItem(mergeKey(),today())}catch{}render()})));
+ if(needsShareChoice())root.append(card('Chceš spojiť svoje údaje s rodinou?',note('Rozhodni, ktoré položky zostanú iba tvoje a ktoré zdieľaš.'),button('Vybrať položky',()=>shareChooser(),'primary wide'),button('Neskôr',()=>{try{localStorage.setItem(mergeKey(),today())}catch{}render()})));
  root.append(card('Finančný prehľad',grid));
  root.append(paymentSection('Minulé mesiace ('+data.past.length+')',data.past,'Neevidujem žiadne neuhradené platby z minulých mesiacov.',true));
  root.append(paymentSection('Tento mesiac ('+data.current.length+')',data.current,'Tento mesiac neevidujem žiadne neuhradené platby.'));
@@ -150,7 +151,7 @@ function renderHome(data){
 function render(){
  if(!family||!me||!user)return;
  for(const d of root.querySelectorAll('details[data-access-group]')){if(d.open)accessOpen.add(d.dataset.accessGroup);else accessOpen.delete(d.dataset.accessGroup)}
- const uid=user.uid,admin=isAdmin(),head=card(family.name,row(t('span',privateMode?'Len pre teba':me.name+' · '+(admin?'Administrátor':'Člen'))),scopeLink(!privateMode,privateMode?'Rodinný prehľad':'Moje súkromné položky'));
+ const uid=user.uid,admin=isAdmin(),head=card(family.name,row(t('span',privateMode?'Len pre teba':me.name+' · '+(admin?'Administrátor':'Člen'))),...(!privateMode?[scopeLink(true,'Moje súkromné položky')]:[]));
  root.replaceChildren(head);renderNav(admin);
  if(activeSection==='settings'){renderSettings();return}
  if(!loaded){root.append(card('',note('Čakám na údaje zo servera…')));return}
@@ -306,12 +307,12 @@ function renderSettings(){
   showModal('Pozvánka vytvorená',note('Pošli kód členovi rodiny. Musí sa prihlásiť overeným pozvaným e-mailom.'),box.a,action(button('Skopírovať',()=>navigator.clipboard.writeText(code),'primary'),button('Hotovo',()=>modal.close())))
  }),'primary wide'))}
  root.append(a);
- root.append(card('Zdieľanie vlastných položiek',note('Vyber položky zo svojho súkromného účtu alebo pôvodného telefónu. Nič sa nezdieľa automaticky.'),button('Vybrať položky na zdieľanie',()=>guarded(shareChooser),'primary wide')));
+ root.append(card('Zdieľanie vlastných položiek',note('Vyber položky zo svojho súkromného účtu alebo pôvodného telefónu. Nič sa nezdieľa automaticky.'),button('Vybrať položky na zdieľanie',()=>shareChooser(),'primary wide')));
  if(admin){
   const b=card('Správa prístupových práv',note('Označ položky a naraz nastav prístup vybraným členom.'));
   renderAccessGroups(b);
   b.append(button('Upraviť označené položky',()=>editRights(items.filter(x=>selected.has(x.id))),'primary wide'));root.append(b);
-  root.append(card('Prenos osobných údajov',note('Prenesie položky z tohto telefónu do rodiny. Pôvodné lokálne údaje sa nevymažú. Na začiatku ich uvidia iba administrátori.'),button('Vybrať údaje na prenos',()=>guarded(shareChooser),'primary wide')))
+  root.append(card('Prenos osobných údajov',note('Prenesie položky z tohto telefónu do rodiny. Pôvodné lokálne údaje sa nevymažú. Na začiatku ich uvidia iba administrátori.'),button('Vybrať údaje na prenos',()=>shareChooser(),'primary wide')))
  }
 }
 function localSource(){
@@ -350,9 +351,19 @@ async function movePrivateToFamily(row,rights){
  });
 }
 async function shareChooser(){
- if(privateMode||!family||!members.length)return;
+ if(privateMode||!family||!user){say('Najprv sa pripoj k rodine.',true);return}
+ if(busy){say('Počkaj, kým sa dokončí prebiehajúca akcia.',true);return}
+ if(modal.open)return;
+ const token=epoch,content=t('div');
+ const isCurrent=()=>token===epoch&&modal.open&&modal.dataset.purpose==='share'&&content.parentNode===modal;
+ content.append(note('Načítavam tvoje položky…'),button('Späť',()=>modal.close()));
+ if(!showModal('Ktoré položky chceš zdieľať?',content))return;
+ modal.dataset.purpose='share';
+ try{
+ if(!members.length)throw Error('Zoznam členov rodiny sa ešte načítava. Skús znova.');
  const p=await getDocsFromServer(privateItemsRef()),allPrivate=p.docs.map(d=>({id:d.id,...d.data()})),seen=new Set(allPrivate.map(x=>x.id));
  const local=await localRows();
+ if(!isCurrent())return;
  // Existing legacy sharing is preserved and is never silently duplicated.
  const familyLegacy=new Set(items.map(x=>x.id));
  const source=[...allPrivate.filter(x=>!x.details.archived&&!familyLegacy.has(x.id)),...local.filter(x=>!seen.has(x.id)&&!familyLegacy.has(x.id))];
@@ -367,14 +378,24 @@ async function shareChooser(){
  }
  if(allPrivate.some(x=>!x.details.archived&&familyLegacy.has(x.id)))area.append(note('Položky, ktoré už existujú v rodine, sa neprenášajú druhýkrát. Súkromnú kópiu nemeníme.'));
  if(!source.length)area.append(note('Nemáš ďalšie súkromné alebo lokálne položky na výber.'));
- showModal('Ktoré položky chceš zdieľať?',area,action(button('Neskôr',()=>modal.close()),button('Potvrdiť výber',()=>guarded(async()=>{
+ content.replaceChildren(area,action(button('Späť',()=>modal.close()),button('Potvrdiť výber',()=>guarded(async()=>{
+  if(!isCurrent())return;
   const sharing=choices.filter(c=>c.check.checked).length;
   if(sharing&&!confirm('Sprístupniť '+sharing+' položiek rodine podľa vybraných prístupov? Rodinní administrátori ich tiež uvidia.'))return;
-  for(const c of choices){await savePrivate(c.x);if(c.check.checked)await movePrivateToFamily(c.x,c.r.value())}
-  markShareChoice();modal.close();render();say('Výber uložený. Nezdieľané položky zostali v súkromnom účte.');
+  try{
+   for(const c of choices){if(!isCurrent())return;await savePrivate(c.x);if(!isCurrent())return;if(c.check.checked)await movePrivateToFamily(c.x,c.r.value())}
+   if(!isCurrent())return;
+   markShareChoice();modal.close();render();say('Výber uložený. Nezdieľané položky zostali v súkromnom účte.');
+  }catch(e){if(!isCurrent())return;console.error(e);content.replaceChildren(t('p','Výber sa nepodarilo dokončiť. Niektoré položky už mohli byť uložené. '+(e?.message||String(e)),'error'),action(button('Späť',()=>modal.close()),button('Obnoviť výber',()=>{modal.close();setTimeout(shareChooser,0)},'primary')))}
  }),'primary')));
+ }catch(e){
+  if(!isCurrent())return;
+  console.error(e);
+  const message=e?.code==='permission-denied'?'Databáza zamietla prístup k súkromným položkám. Skontroluj prihlásenie a verziu aplikácie.':e?.message||String(e);
+  content.replaceChildren(t('p','Položky sa nepodarilo načítať. '+message,'error'),action(button('Späť',()=>modal.close()),button('Skúsiť znova',()=>{modal.close();setTimeout(shareChooser,0)},'primary')));
+ }
 }
-document.getElementById('familyRefresh').addEventListener('click',()=>location.replace('./family.html?version=v2026.12.20.13&refresh='+Date.now()+(privateMode?'&scope=private':'')));
+document.getElementById('familyRefresh').addEventListener('click',()=>location.replace('./family.html?version=v2026.12.20.14&refresh='+Date.now()+(privateMode?'&scope=private':'')));
 onAuthStateChanged(auth,u=>session(u).catch(fail));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){promptPaused=false;autoPrompt()}});
 window.addEventListener('pageshow',autoPrompt);setInterval(autoPrompt,3000);
