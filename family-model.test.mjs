@@ -64,3 +64,17 @@ const historic={kind:'payment',details:due25,legacy:{importedStates:{'2026-01-25
 assert.deepEqual(occurrences(historic,'2026-12-31').map(o=>[o.due,o.paid]),[['2026-01-25',true],['2026-02-25',false],['2026-12-25',false]]);
 assert.equal(occurrences(historic,'2026-12-31',{'2026-12-25':{paid:true,paidAt:'2026-12-20',amount:10}}).at(-1).paid,true);
 console.log('PASS: historical dates, custom and quarterly recurrence, historical paid state and early payment.');
+
+const archived=(x,keep)=>({...x,details:{...x.details,archived:true,archiveHistory:keep,archivedAt:'2026-12-20'}});
+const retained=archived({...own,id:'retained'},true),removed=archived({...own,id:'removed'},false);
+const transferred={...own,id:'transferred',details:{...own.details,archived:true}};
+const privateForeign=archived({...other,id:'foreign'},true);
+const archivedIncome=archived({...b,id:'oldIncome'},true);
+const state={ '2026-12-03':{paid:true,paidAt:'2026-12-05',amount:42},'2027-01-03':{paid:true,paidAt:'2026-12-10',amount:10},'2027-02-03':{paid:true,paidAt:'2026-12-21',amount:100}};
+const rows=familyOverview([retained,removed,transferred,privateForeign,archivedIncome],{retained:state,removed:state,transferred:state,foreign:state,oldIncome:{'2026-12-01':{paid:true,paidAt:'2026-12-02',amount:200}}},'eva',true,'2026-12-22');
+assert.equal(rows.visible.length,0);assert.equal(rows.currentTotal,0);assert.equal(rows.pastTotal,0);assert.equal(rows.upcoming.length,0);
+assert.equal(rows.paidExpenseTotal,52);assert.equal(rows.incomeTotal,200);
+assert.ok(rows.history.every(o=>['retained','oldIncome'].includes(o.item.id)));
+assert.equal(overviewScope(rows,'family').paidExpenseTotal,0);assert.equal(overviewScope(rows,'private').paidExpenseTotal,52);
+assert.equal(rows.ready,true);
+console.log('PASS: archived paid records retained in reports, excluded future/unpaid, private isolation, no transferred duplicates.');
