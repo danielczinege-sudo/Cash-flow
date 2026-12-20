@@ -132,11 +132,16 @@ function confirmUI(x,o,automatic){
  if(o.paid){
   showModal('Zmeniť stav?',note(x.details.name+' · '+fmt(o.due)),action(button('Späť',()=>modal.close()),button('Potvrdiť zmenu',()=>guarded(async()=>{await setState(x,o,false,'',o.amount);modal.close()}),'primary')));return
  }
- const body=t('div');body.append(note(x.details.name+' · '+fmt(o.due)),t('p',x.kind==='task'?'Je udalosť splnená?':x.kind==='income'?'Už príjem prišiel?':'Už je platba uhradená?'));
- const fields=t('div');fields.hidden=automatic;fields.append(date.a,...(x.kind==='income'?[amount.a]:[]),button('Potvrdiť úhradu',()=>guarded(async()=>{if(!validDate(date.i.value)||date.i.value>today())throw Error('Vyber platný dátum, najneskôr dnes.');await setState(x,o,true,date.i.value,x.kind==='income'?number(amount.i.value):o.amount);modal.close();setTimeout(autoPrompt,200)}),'primary wide'));
- if(automatic)body.append(action(button('Áno',()=>{fields.hidden=false},'primary'),button('Nie',()=>{snooze(x,o);modal.close();setTimeout(autoPrompt,200)},'danger')));
- else body.append(button('Späť',()=>modal.close()));
- body.append(fields);prompting=automatic;showModal(automatic?'Splatná položka':'Potvrdenie',body);
+ const body=t('div'),question=t('div'),fields=t('div');
+ body.append(note(x.details.name+' · '+fmt(o.due)));
+ const dateTitle=x.kind==='task'?'Kedy bola udalosť splnená?':x.kind==='income'?'Kedy bol príjem prijatý?':'Kedy bola platba uhradená?';
+ const initialTitle=automatic?'Splatná položka':dateTitle;
+ const showDate=()=>{question.hidden=true;fields.hidden=false;modal.querySelector('h2').textContent=dateTitle};
+ const goBack=()=>{if(!automatic){modal.close();return}fields.hidden=true;question.hidden=false;modal.querySelector('h2').textContent=initialTitle};
+ question.hidden=!automatic;fields.hidden=automatic;
+ if(automatic)question.append(t('p',x.kind==='task'?'Je udalosť splnená?':x.kind==='income'?'Už príjem prišiel?':'Už je platba uhradená?'),action(button('Áno',showDate,'primary'),button('Nie',()=>{snooze(x,o);modal.close();setTimeout(autoPrompt,200)},'danger')));
+ fields.append(date.a,...(x.kind==='income'?[amount.a]:[]),action(button('Späť',goBack),button('Potvrdiť úhradu',()=>guarded(async()=>{if(!validDate(date.i.value)||date.i.value>today())throw Error('Vyber platný dátum, najneskôr dnes.');await setState(x,o,true,date.i.value,x.kind==='income'?number(amount.i.value):o.amount);modal.close();setTimeout(autoPrompt,200)}),'primary')));
+ body.append(question,fields);prompting=automatic;showModal(initialTitle,body);
 }
 function snoozeKey(x,o){return 'cf-family-snooze:'+user.uid+':'+fid+':'+x.id+':'+o.due}
 function snooze(x,o){try{localStorage.setItem(snoozeKey(x,o),today())}catch{}}
