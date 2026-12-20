@@ -20,7 +20,10 @@ vm.runInContext(module,ctx);
 const make=(id,name,readers)=>({id,kind:'payment',details:{name,amount:20,due:'2026-12-03',freq:'once'},legacy:{},readers,confirmers:[],editors:[]});
 ctx.fixture=[make('visible','Viditeľná platba',['eva']),make('hidden','Skrytá platba',[])];
 vm.runInContext("user={uid:'eva'};me={role:'member',name:'Eva'};family={name:'Rodina'};items=fixture;states={visible:{},hidden:{}};loaded=true;render()",ctx);
-const scopeGroups=()=>els.root.children.flatMap(x=>x.children).filter(x=>x.dataset?.financeScope).map(x=>x.dataset.financeScope);
+const walk=el=>[el,...el.children.filter(n=>n instanceof El).flatMap(walk)];
+const metric=key=>walk(els.root).find(x=>x.dataset?.financeMetric===key);
+const scopeNodes=key=>walk(metric(key)).filter(x=>x.dataset?.financeScope);
+const scopeGroups=()=>scopeNodes('currentTotal').map(x=>x.dataset.financeScope);
 assert.deepEqual(scopeGroups(),['family']);
 assert.match(els.root.text,/Finančný prehľad/);assert.match(els.root.text,/Viditeľná platba/);assert.doesNotMatch(els.root.text,/Skrytá platba|Potvrdiť úhradu/);
 assert.match(els.familyNav.text,/Prehľad.*Zoznam.*Nastavenia/);assert.match(els.familyNav.text,/Pridať/);
@@ -95,13 +98,13 @@ assert.match(els.root.text,/S Vlastná platba/);
 assert.doesNotMatch(els.root.text,/Cudzia rodinná platba/);
 assert.equal(vm.runInContext("familyOverview(items,states,user.uid,isAdmin(),'2026-12-20').currentTotal",ctx),40);
 assert.equal(vm.runInContext("items.length",ctx),2);
-const groups=els.root.children.flatMap(x=>x.children).filter(x=>x.dataset?.financeScope);
-assert.deepEqual(groups.map(x=>x.dataset.financeScope),['all','private','family']);
-assert.match(groups[0].text,/Celkové.*40,00/);
-assert.match(groups[1].text,/Súkromné.*20,00/);
-assert.match(groups[2].text,/Rodinné.*20,00/);
-for(const [group,expected,excluded] of [[groups[1],'Vlastná platba','Rodinná platba'],[groups[2],'Rodinná platba','Vlastná platba']]){
- const button=group.children[1].children[0];
+const groups=scopeNodes('currentTotal');
+assert.deepEqual(groups.map(x=>x.dataset.financeScope),['all','family','private']);
+assert.match(groups[0]['aria-label'],/Celkové.*40,00/);
+assert.match(groups[1]['aria-label'],/Rodinné.*20,00/);
+assert.match(groups[2]['aria-label'],/Súkromné.*20,00/);
+assert.equal(walk(els.root).filter(x=>x.dataset?.financeMetric).length,4);
+for(const [button,expected,excluded] of [[groups[2],'Vlastná platba','Rodinná platba'],[groups[1],'Rodinná platba','Vlastná platba']]){
  button.onclick();await Promise.resolve();
  assert.match(els.root.text,new RegExp(expected));assert.doesNotMatch(els.root.text,new RegExp(excluded));
  assert.match(els.root.text,/Späť/);
@@ -115,10 +118,10 @@ assert.equal(vm.runInContext("permissions(items.find(x=>x.scope==='private'),'ot
 const currentItems=vm.runInContext('items',ctx);ctx.currentItems=currentItems;
 vm.runInContext("items=currentItems.filter(x=>x.scope==='private');render()",ctx);assert.deepEqual(scopeGroups(),['private']);
 vm.runInContext("items=[];render()",ctx);assert.deepEqual(scopeGroups(),['all']);
-vm.runInContext("items=currentItems;render()",ctx);assert.deepEqual(scopeGroups(),['all','private','family']);
+vm.runInContext("items=currentItems;render()",ctx);assert.deepEqual(scopeGroups(),['all','family','private']);
 // A paid item still counts as present; section availability is not based on balances.
 vm.runInContext("states['same']={'2026-12-03':{paid:true,amount:20}};states['private:same']={'2026-12-03':{paid:true,amount:20}};render()",ctx);
-assert.deepEqual(scopeGroups(),['all','private','family']);
+assert.deepEqual(scopeGroups(),['all','family','private']);
 vm.runInContext("navigate('current')",ctx);
 assert.match(els.root.text,/Tento mesiac neevidujem žiadne neuhradené platby/);
 assert.equal(gesture(touch(15,100),touch(150,110)),true);
@@ -258,7 +261,7 @@ assert.equal(gesture(touch(180,100),touch(180,220),touch(180,180),{closest:q=>q.
 els.modal.open=true;assert.equal(gesture(touch(180,100),touch(180,220)),false);els.modal.close();
 docEvents.touchstart({touches:[touch(180,100)]});docEvents.touchmove({touches:[touch(180,190)],cancelable:true,preventDefault:noop});assert.match(els.familyPullNotice.text,/Pusti pre obnovenie/);docEvents.touchcancel();assert.equal(els.familyPullNotice.hidden,true);assert.equal(refreshURLs.length,0);
 assert.equal(gesture(touch(180,100),touch(180,220)),true);await new Promise(resolve=>setImmediate(resolve));assert.equal(refreshURLs.length,1);
-const refreshUrl=refreshURLs[0];assert.match(refreshUrl,/v2026\.12\.20\.24&refresh=/);assert.match(els.familyPullNotice.text,/Načítavam/);
+const refreshUrl=refreshURLs[0];assert.match(refreshUrl,/v2026\.12\.20\.25&refresh=/);assert.match(els.familyPullNotice.text,/Načítavam/);
 const saved=JSON.parse([...storage.values()][0]);assert.equal(saved.section,'finance');assert.equal(saved.scope,'family');assert.equal(saved.uid,'eva');
 ctx.location.search=refreshUrl.slice(refreshUrl.indexOf('?'));vm.runInContext("refreshing=false;activeSection='home';drillScope='all';restoreRefreshView(user);render()",ctx);assert.equal(vm.runInContext('activeSection',ctx),'finance');assert.equal(vm.runInContext('drillScope',ctx),'family');assert.equal(storage.size,0);
 // Header refresh uses the same operation, preserves scroll and never discards an open modal.
@@ -292,6 +295,24 @@ for(const kind of ['payment','income']){
  find(els.modal,'Nie, ešte nie').onclick();await new Promise(resolve=>setImmediate(resolve));assert.equal(writes.length,1);assert.equal(Object.keys(writes[0][2].legacy).length,0);
 }
 console.log('PASS: private/family fixed and variable income backfill and one-time income/expense prompts.');
+// Future income, expenses and events each have an independent, closed disclosure.
+ctx.futureFixture25=[...ctx.fixture23,...['income','payment','task'].map((kind,i)=>({...make('future'+i,'Budúca '+kind,['eva']),kind,details:{name:'Budúca '+kind,amount:10,due:'2027-01-03',freq:'once'}}))];
+vm.runInContext("modal.close();promptPaused=true;items=futureFixture25;states={bill:{},income:{},event:{},future0:{},future1:{},future2:{}};homeOpen.clear();navigate('home')",ctx);
+const futureGroups=()=>disclosures().filter(d=>d.dataset.homeGroup.startsWith('future-'));
+assert.deepEqual(futureGroups().map(d=>[d.dataset.homeGroup,d.open]),[['future-income',false],['future-payment',false],['future-task',false]]);
+assert.match(futureGroups()[0].text,/Budúca income/);assert.doesNotMatch(futureGroups()[0].text,/Budúca payment|Budúca task/);
+assert.match(futureGroups()[1].text,/Budúca payment/);assert.match(futureGroups()[2].text,/Budúca task/);
+futureGroups()[1].open=true;vm.runInContext('render()',ctx);assert.equal(futureGroups()[1].open,true);assert.equal(futureGroups()[0].open,false);
+// The original Jan-to-current-month payment entry: all 12 months, quarterly amounts only in selected months.
+ctx.details25={due:'2026-12-25',freq:'quarterly',amount:75,months:[]};let captured25=null;ctx.save25=async h=>{captured25=h};
+vm.runInContext("modal.close();backfillUI(details25,[],save25,'payment')",ctx);
+const pRows=all(els.modal).filter(el=>el.className==='backfillEntry');assert.equal(pRows.length,12);
+const included=pRows.map(r=>all(r).find(el=>el.tag==='input'&&el.type==='checkbox')),amounts=pRows.map(r=>all(r).find(el=>el.tag==='input'&&el.type==='number'));
+assert.deepEqual(included.map(x=>x.checked),Array.from({length:12},(_,i)=>(i+1)%3===0));
+assert.deepEqual(amounts.map(x=>x.value),Array.from({length:12},(_,i)=>(i+1)%3===0?'75.00':'0.00'));
+assert.equal(amounts[0].disabled,true);included[0].checked=true;included[0].onchange();assert.equal(amounts[0].value,'75.00');included[0].checked=false;included[0].onchange();assert.equal(amounts[0].value,'0.00');
+find(els.modal,'Všetky uhradené').onclick();await new Promise(resolve=>setImmediate(resolve));find(els.modal,'Potvrdiť výber').onclick();await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(Object.keys(captured25),['2026-03-25','2026-06-25','2026-09-25','2026-12-25']);assert.ok(Object.values(captured25).every(x=>x.paid&&x.amount===75));
+console.log('PASS: compact home tiles, grouped future periods, quarterly month amounts and manual toggle.');
 const privateContext=vm.createContext({...ctx,location:{search:'?scope=private'},document:ctx.document});
 vm.runInContext(module,privateContext);
 privateContext.fixture=[make('own','Súkromný výdavok',[])];

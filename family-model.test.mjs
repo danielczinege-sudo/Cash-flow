@@ -101,3 +101,11 @@ assert.ok(Math.abs(report.categories.reduce((n,c)=>n+c.percent,0)-100)<1e-9);
 for(const k of Object.keys(report.totals))assert.equal(report.totals[k],familyReport.totals[k]+privateReport.totals[k]);
 assert.equal(annualFinance(annualData,reportStates,'all',false,'2027').totals.expense,1200); // early payment not repeated next year
 console.log('PASS: yearly report, actual dates, forecast, negative balances, archives, category totals and access scopes.');
+
+const {paymentBackfillRows}=await import('./family-model.mjs');
+for(const [freq,months,scheduled] of [['monthly',[],[1,2,3,4,5,6,7,8,9,10,11,12]],['quarterly',[],[3,6,9,12]],['halfyear',[],[6,12]],['yearly',[],[12]],['custom',[2,5,9],[2,5,9]]]){
+ const rows=paymentBackfillRows({due:'2027-12-25',freq,months,amount:100},'2026-12-20');assert.equal(rows.length,12);assert.deepEqual(rows.filter(r=>r.scheduled).map(r=>Number(r.month.slice(5,7))),scheduled);
+}
+assert.deepEqual(paymentBackfillRows({due:'2026-12-25',freq:'monthly',amount:100},'2026-11-23').map(r=>r.month),Array.from({length:11},(_,i)=>'2026-'+String(i+1).padStart(2,'0')));
+assert.equal(paymentBackfillRows({due:'2026-01-31',freq:'monthly',amount:100},'2026-04-20')[2].due,'2026-03-28');
+console.log('PASS: month-by-month payment defaults, recurrence phase and no duplicated starting dates.');

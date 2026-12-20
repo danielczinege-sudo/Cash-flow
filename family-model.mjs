@@ -57,6 +57,22 @@ export function backfillDates(details,day=today()){
  if(due<=day)for(const o of occurrences({kind:'payment',details,legacy:{}},day))if(o.due>=start)dates.add(o.due);
  return [...dates].sort();
 }
+// Restore the original month-by-month payment editor: every month to the current one,
+// with scheduled months selected and unscheduled months zero by default.
+export function paymentBackfillRows(details,day=today()){
+ const {due,freq,months=[]}=details;
+ if(!validDate(due)||!validDate(day))return [];
+ if(freq==='once')return [{due,scheduled:true}];
+ const step={monthly:1,quarterly:3,halfyear:6,yearly:12}[freq];
+ if(!step&&freq!=='custom')return backfillDates(details,day).map(due=>({due,scheduled:true}));
+ const year=day.slice(0,4),end=monthDue(day.slice(0,7),31),anchorMonth=Number(due.slice(0,4))*12+Number(due.slice(5,7)),anchorDay=Number(due.slice(8,10));
+ const actual=new Map(occurrences({kind:'payment',details,legacy:{}},end).filter(o=>o.due.startsWith(year+'-')).map(o=>[o.due.slice(0,7),o.due]));
+ return Array.from({length:Number(day.slice(5,7))},(_,i)=>{
+  const month=i+1,key=year+'-'+String(month).padStart(2,'0');
+  const scheduled=actual.has(key)||(freq==='custom'?months.map(Number).includes(month):(anchorMonth-(Number(year)*12+month))%step===0);
+  return {month:key,due:actual.get(key)||monthDue(key,anchorDay),scheduled};
+ });
+}
 export function rightsFromRows(rows){
  const rights={readers:[],confirmers:[],editors:[]};
  for(const r of rows){if(r.see||r.confirm||r.edit)rights.readers.push(r.uid);if(r.confirm)rights.confirmers.push(r.uid);if(r.edit)rights.editors.push(r.uid)}
