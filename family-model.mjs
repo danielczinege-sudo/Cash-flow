@@ -81,12 +81,26 @@ export function rightsFromRows(rows){
 
 // Only explicitly retained archived data participates in completed-transaction reports.
 export function retainedItem(x){return !x.details.archived||x.details.archiveHistory===true}
+export function incomeSupplementRows(item,day=today()){
+ if(item.kind!=='income')return [];
+ const all={...(item.legacy?.supplements||{}),...(item.details.incomeSupplements||{})};
+ const rows=[];
+ for(const [month,entries] of Object.entries(all)){
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||!Array.isArray(entries))continue;
+  for(const entry of entries){
+   const amount=number(entry?.amount),due=monthDue(month,Number(item.details.due?.slice(8,10))||1);
+   const reportDate=validDate(entry?.addedAt)&&entry.addedAt.startsWith(month)?entry.addedAt:(due<=day?due:day);
+   if(amount>0&&month<=day.slice(0,7)&&reportDate<=day&&(!validDate(entry?.addedAt)||entry.addedAt<=day))rows.push({due,amount,paid:true,paidAt:reportDate,reportDate,supplement:true,item});
+  }
+ }
+ return rows;
+}
 function confirmedHistory(item,states,day){
  const cutoff=item.details.archived&&validDate(item.details.archivedAt)&&item.details.archivedAt<day?item.details.archivedAt:day;
  const known={...(item.legacy?.importedStates||{}),...states};
  const extended=Object.keys(known).filter(d=>validDate(d)&&known[d].paid).sort().at(-1);
  const until=extended&&extended>cutoff?extended:cutoff;
- return occurrences(item,until,states).filter(o=>o.paid).map(o=>({...o,item,reportDate:validDate(o.paidAt)?o.paidAt:o.due})).filter(o=>o.reportDate<=cutoff);
+ return [...occurrences(item,until,states).filter(o=>o.paid).map(o=>({...o,item,reportDate:validDate(o.paidAt)?o.paidAt:o.due})).filter(o=>o.reportDate<=cutoff),...incomeSupplementRows(item,cutoff)];
 }
 export function familyOverview(items,states,uid,admin,day=today()){
  const reportItems=items.filter(x=>retainedItem(x)&&permissions(x,uid,admin).see);
@@ -97,7 +111,7 @@ export function familyOverview(items,states,uid,admin,day=today()){
  const unpaid=all.filter(o=>o.item.kind==='payment'&&!o.paid);
  const current=unpaid.filter(o=>o.due.startsWith(month)),past=unpaid.filter(o=>o.due.slice(0,7)<month);
  const history=reportItems.flatMap(item=>Object.hasOwn(states,item.id)?confirmedHistory(item,states[item.id],day):[]).sort((a,b)=>b.reportDate.localeCompare(a.reportDate));
- const incomes=[...all.filter(o=>o.item.kind==='income'&&o.due.startsWith(month)),...history.filter(o=>o.item.details.archived&&o.item.kind==='income'&&o.due.startsWith(month))].sort((a,b)=>a.due.localeCompare(b.due));
+ const incomes=[...all.filter(o=>o.item.kind==='income'&&o.due.startsWith(month)),...history.filter(o=>(o.item.details.archived||o.supplement)&&o.item.kind==='income'&&o.due.startsWith(month))].sort((a,b)=>a.due.localeCompare(b.due));
  const tasks=all.filter(o=>o.item.kind==='task'&&!o.paid);
  const horizonDate=date(day);horizonDate.setFullYear(horizonDate.getFullYear()+1);
  const horizon=iso(horizonDate);

@@ -109,3 +109,12 @@ for(const [freq,months,scheduled] of [['monthly',[],[1,2,3,4,5,6,7,8,9,10,11,12]
 assert.deepEqual(paymentBackfillRows({due:'2026-12-25',freq:'monthly',amount:100},'2026-11-23').map(r=>r.month),Array.from({length:11},(_,i)=>'2026-'+String(i+1).padStart(2,'0')));
 assert.equal(paymentBackfillRows({due:'2026-01-31',freq:'monthly',amount:100},'2026-04-20')[2].due,'2026-03-28');
 console.log('PASS: month-by-month payment defaults, recurrence phase and no duplicated starting dates.');
+
+// Legacy and new supplements must be counted exactly once in the correct month and scope.
+const auditIncome={...salary,details:{...salary.details,due:'2026-12-01',incomeSupplements:{'2026-01':[{amount:25,addedAt:'2026-01-20'},{amount:15,addedAt:'2026-12-18'}],'2026-12':[{amount:7,addedAt:'2026-12-18'}]}},legacy:{supplements:{'2026-01':[{amount:25,addedAt:'2026-01-20'}]}}};
+const auditStates={salary:{'2026-12-01':{paid:true,paidAt:'2026-12-01',amount:1000}}};
+const auditData=familyOverview([auditIncome],auditStates,'eva',true,'2026-12-20');
+const auditReport=annualFinance(auditData,auditStates);
+assert.equal(auditReport.months[0].income,40);assert.equal(auditReport.months[11].income,1007);assert.equal(auditReport.totals.income,1047);assert.equal(auditData.incomeTotal,1007);assert.equal(overviewScope(auditData,'private').incomeTotal,1007);
+assert.equal(annualFinance(auditData,auditStates,'family').totals.income,0);
+console.log('PASS: imported and new income supplements reconcile without duplicates.');

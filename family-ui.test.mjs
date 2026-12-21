@@ -268,7 +268,7 @@ assert.equal(gesture(touch(180,100),touch(180,220),touch(180,180),{closest:q=>q.
 els.modal.open=true;assert.equal(gesture(touch(180,100),touch(180,220)),false);els.modal.close();
 docEvents.touchstart({touches:[touch(180,100)]});docEvents.touchmove({touches:[touch(180,190)],cancelable:true,preventDefault:noop});assert.match(els.familyPullNotice.text,/Pusti pre obnovenie/);docEvents.touchcancel();assert.equal(els.familyPullNotice.hidden,true);assert.equal(refreshURLs.length,0);
 assert.equal(gesture(touch(180,100),touch(180,220)),true);await new Promise(resolve=>setImmediate(resolve));assert.equal(refreshURLs.length,1);
-const refreshUrl=refreshURLs[0];assert.match(refreshUrl,/v2026\.12\.20\.27&refresh=/);assert.match(els.familyPullNotice.text,/Načítavam/);
+const refreshUrl=refreshURLs[0];assert.match(refreshUrl,/v2026\.12\.21\.01&refresh=/);assert.match(els.familyPullNotice.text,/Načítavam/);
 const saved=JSON.parse([...storage.values()][0]);assert.equal(saved.section,'finance');assert.equal(saved.scope,'family');assert.equal(saved.uid,'eva');
 ctx.location.search=refreshUrl.slice(refreshUrl.indexOf('?'));vm.runInContext("refreshing=false;activeSection='home';drillScope='all';restoreRefreshView(user);render()",ctx);assert.equal(vm.runInContext('activeSection',ctx),'finance');assert.equal(vm.runInContext('drillScope',ctx),'family');assert.equal(storage.size,0);
 // Header refresh uses the same operation, preserves scroll and never discards an open modal.
@@ -342,6 +342,39 @@ assert.deepEqual(amounts.map(x=>x.value),Array.from({length:12},(_,i)=>(i+1)%3==
 assert.equal(amounts[0].disabled,true);included[0].checked=true;included[0].onchange();assert.equal(amounts[0].value,'75.00');included[0].checked=false;included[0].onchange();assert.equal(amounts[0].value,'0.00');
 find(els.modal,'Všetky uhradené').onclick();await new Promise(resolve=>setImmediate(resolve));find(els.modal,'Potvrdiť výber').onclick();await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(Object.keys(captured25),['2026-03-25','2026-06-25','2026-09-25','2026-12-25']);assert.ok(Object.values(captured25).every(x=>x.paid&&x.amount===75));
 console.log('PASS: compact home tiles, grouped future periods, quarterly month amounts and manual toggle.');
+// Regression audit against v2026.11.23.64: three-stage templates, event dates and reminder defaults.
+vm.runInContext("modal.close();promptPaused=true;members=[{uid:'eva',name:'Eva',role:'member'}];addMenu()",ctx);
+assert.match(els.modal.text,/Pridať príjem.*Pridať výdavky.*Pridať udalosť/);
+find(els.modal,'Pridať výdavky').onclick();await Promise.resolve();
+assert.match(els.modal.text,/Bývanie.*Auto a moto.*Poistenie.*Škola.*Telefón.*Úvery.*Investície a sporenia.*Šport/);
+find(els.modal,'Bývanie').onclick();await Promise.resolve();assert.match(els.modal.text,/Hypotéka.*Elektrika.*Pridať vlastné/);
+find(els.modal,'Hypotéka').onclick();await Promise.resolve();
+assert.equal(field('Názov').value,'Hypotéka');assert.equal(field('Kategória').value,'Bývanie');assert.equal(field('Pripomenúť vopred').value,'3');
+field('Suma (€)').value='100';const repeat=field('Opakovanie');repeat.value='monthly';repeat.onchange();assert.match(els.modal.text,/Celkovo ročne.*1[\s ]200,00/);
+assert.match(els.modal.text,/Spoločnosť.*IBAN.*Variabilný symbol.*Konštantný symbol/);
+field('Spoločnosť').value='Test firma';field('Konštantný symbol (KS)').value='0308';
+writes.length=0;find(els.modal,'Uložiť').onclick();await new Promise(resolve=>setImmediate(resolve));find(els.modal,'Nie').onclick();await new Promise(resolve=>setImmediate(resolve));assert.equal(writes.length,1);assert.equal(writes[0][2].details.company,'Test firma');assert.equal(writes[0][2].details.remind,3);assert.equal(writes[0][2].details.ks,'0308');
+vm.runInContext("modal.close();addMenu()",ctx);find(els.modal,'Pridať udalosť').onclick();await Promise.resolve();find(els.modal,'Smeti').onclick();await Promise.resolve();
+assert.match(els.modal.text,/Komunálny odpad.*Plasty.*Papier.*Bio.*Sklo.*Kuchynský odpad/);
+find(els.modal,'Komunálny odpad').onclick();await Promise.resolve();assert.equal(field('Pripomenúť vopred').value,'1');
+field('Splatnosť / termín').value='2026-12-22';field('Ďalší termín').value='2027-01-05';find(els.modal,'+ Pridať ďalší dátum').onclick();await Promise.resolve();
+writes.length=0;find(els.modal,'Uložiť').onclick();await new Promise(resolve=>setImmediate(resolve));assert.equal(writes.length,1);assert.deepEqual(Array.from(writes[0][2].details.eventDates),['2026-12-22','2027-01-05']);assert.equal(writes[0][2].details.eventAskAfter,true);assert.equal(writes[0][2].details.remind,1);
+vm.runInContext("modal.close();addMenu()",ctx);find(els.modal,'Pridať udalosť').onclick();await Promise.resolve();find(els.modal,'Revízie a servis').onclick();await Promise.resolve();find(els.modal,'Komín').onclick();await Promise.resolve();assert.equal(field('Pripomenúť vopred').value,'30');
+vm.runInContext("modal.close();addMenu()",ctx);find(els.modal,'Pridať príjem').onclick();await Promise.resolve();assert.match(els.modal.text,/Muž.*Žena.*Prídavky na deti.*13. plat.*14. plat.*Bonusy/);
+assert.match(els.modal.text,/Opýtaj sa ma každý mesiac/);els.modal.close();
+// Existing private items remain isolated and monthly history contains past zero amounts and supplements.
+ctx.incomeAudit={...make('private:incomeAudit','Mzda audit',[]),kind:'income',scope:'private',ownerUid:'eva',docId:'incomeAudit',revision:1,details:{name:'Mzda audit',amount:200,due:'2026-12-20',freq:'monthly'},legacy:{supplements:{'2026-01':[{amount:25,addedAt:'2026-01-22'}]}}};
+vm.runInContext("items=[incomeAudit];states={'private:incomeAudit':{}};navigate('items')",ctx);
+const monthlyAudit=all(els.root).find(el=>el.className==='incomeMonthHistory');assert.match(monthlyAudit.text,/Január 2026.*25,00.*Základ.*0,00.*doplatky.*25,00/i);assert.match(monthlyAudit.text,/Február 2026.*0,00/i);assert.doesNotMatch(monthlyAudit.text,/2027/);assert.ok(find(monthlyAudit,'+ Doplatok'));
+find(monthlyAudit,'+ Doplatok').onclick();await Promise.resolve();assert.match(els.modal.text,/Doplatok k príjmu/);field('Doplatok (€)').value='15';writes.length=0;find(els.modal,'Uložiť doplatok').onclick();await new Promise(resolve=>setImmediate(resolve));assert.equal(writes[0][1],ppath+'/incomeAudit');assert.equal(writes[0][2].details.incomeSupplements['2026-01'].length,2);
+vm.runInContext("modal.close();navigate('settings')",ctx);assert.match(els.root.text,/Správa skupín a kategórií.*Notifikácie.*Export a záloha/);
+assert.ok(find(els.root,'Otestovať notifikáciu'));assert.ok(find(els.root,'Test o 30 sekúnd (Apple Watch)'));assert.ok(find(els.root,'Exportovať údaje'));
+// Import never copies a family backup into private storage.
+const restoredAudit=[];ctx.restoredAudit=restoredAudit;ctx.confirm=()=>true;
+vm.runInContext("savePrivate=async x=>restoredAudit.push(x)",ctx);
+ctx.fileAudit={size:100,text:async()=>JSON.stringify({format:'cash-flow-account-v1',items:[{id:'p',scope:'private',kind:'payment',details:{name:'Súkromný',due:'2026-12-01',amount:1},states:{}},{id:'r',scope:'family',kind:'payment',details:{name:'Rodinný',due:'2026-12-01',amount:2},states:{}}]})};
+await vm.runInContext('restoreAccountFile(fileAudit)',ctx);assert.equal(restoredAudit.length,1);assert.equal(restoredAudit[0].id,'p');
+console.log('PASS: audit restored templates, optional fields, annual amount, event dates, reminders, monthly income editing, supplements, backups and notification settings.');
 const privateContext=vm.createContext({...ctx,location:{search:'?scope=private'},document:ctx.document});
 vm.runInContext(module,privateContext);
 privateContext.fixture=[make('own','Súkromný výdavok',[])];
