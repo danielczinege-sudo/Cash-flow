@@ -268,7 +268,7 @@ assert.equal(gesture(touch(180,100),touch(180,220),touch(180,180),{closest:q=>q.
 els.modal.open=true;assert.equal(gesture(touch(180,100),touch(180,220)),false);els.modal.close();
 docEvents.touchstart({touches:[touch(180,100)]});docEvents.touchmove({touches:[touch(180,190)],cancelable:true,preventDefault:noop});assert.match(els.familyPullNotice.text,/Pusti pre obnovenie/);docEvents.touchcancel();assert.equal(els.familyPullNotice.hidden,true);assert.equal(refreshURLs.length,0);
 assert.equal(gesture(touch(180,100),touch(180,220)),true);await new Promise(resolve=>setImmediate(resolve));assert.equal(refreshURLs.length,1);
-const refreshUrl=refreshURLs[0];assert.match(refreshUrl,/v2026\.12\.21\.01&refresh=/);assert.match(els.familyPullNotice.text,/Načítavam/);
+const refreshUrl=refreshURLs[0];assert.match(refreshUrl,/v2026\.12\.23\.01&refresh=/);assert.match(els.familyPullNotice.text,/Načítavam/);
 const saved=JSON.parse([...storage.values()][0]);assert.equal(saved.section,'finance');assert.equal(saved.scope,'family');assert.equal(saved.uid,'eva');
 ctx.location.search=refreshUrl.slice(refreshUrl.indexOf('?'));vm.runInContext("refreshing=false;activeSection='home';drillScope='all';restoreRefreshView(user);render()",ctx);assert.equal(vm.runInContext('activeSection',ctx),'finance');assert.equal(vm.runInContext('drillScope',ctx),'family');assert.equal(storage.size,0);
 // Header refresh uses the same operation, preserves scroll and never discards an open modal.

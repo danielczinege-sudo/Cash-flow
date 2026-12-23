@@ -1,0 +1,122 @@
+/* Appearance tokens shared by the synced and device-local Cash Flow pages. */
+:root {
+  --cf-bg: #f5e8d6; --cf-surface: #fffaf3; --cf-inset: #f8efe3;
+  --cf-tile: #f5e8d8; --cf-field: #fffaf4; --cf-border: #e4d3bf;
+  --cf-text: #38241a; --cf-muted: #796352; --cf-accent: #925022;
+  --cf-accent-strong: #79401e; --cf-on-accent: #fffaf4;
+  --cf-soft: #efe0ce; --cf-soft-text: #66391e; --cf-selected: #ecd6bd;
+  --cf-positive: #237237; --cf-negative: #b02b2d; --cf-warning: #9c540c;
+  --cf-success-bg: #e7f2e7; --cf-error-bg: #fbe7e4; --cf-warning-bg: #fff0d6;
+  --cf-danger: #ad3030; --cf-on-danger: white; --cf-danger-active: #882526;
+  --cf-confirm: #287440; --cf-on-confirm: white; --cf-confirm-active: #19592e;
+  --cf-family: #ecd9c0; --cf-family-text: #6f421f; --cf-private: #eae2f4; --cf-private-text: #604580;
+  --cf-header: #f0d7b6; --cf-header-text: #442717;
+  --cf-focus: #a45e32; --cf-shadow: #61361612;
+  --cf-hero-texture: repeating-linear-gradient(123deg,#8b552604 0 1px,transparent 1px 5px),repeating-linear-gradient(38deg,#fff3 0 1px,transparent 1px 6px),linear-gradient(112deg,#f9e9d4,#e9c9a4);
+  color-scheme: light;
+}
+:root[data-cf-theme="dark"] {
+  --cf-bg: #19191a; --cf-surface: #252527; --cf-inset: #202022;
+  --cf-tile: #303032; --cf-field: #2b2b2d; --cf-border: #454143;
+  --cf-text: #f7f1e9; --cf-muted: #c0b5aa; --cf-accent: #d99a62;
+  --cf-accent-strong: #efb779; --cf-on-accent: #2b1b10;
+  --cf-soft: #3b332e; --cf-soft-text: #f1bd86; --cf-selected: #4a392e;
+  --cf-positive: #a1de87; --cf-negative: #ff8c82; --cf-warning: #f6bd65;
+  --cf-success-bg: #2c4230; --cf-error-bg: #472b2a; --cf-warning-bg: #45351f;
+  --cf-danger: #b64240; --cf-on-danger: white; --cf-danger-active: #97312f;
+  --cf-confirm: #347e46; --cf-on-confirm: white; --cf-confirm-active: #246236;
+  --cf-family: #47372a; --cf-family-text: #f2c08a; --cf-private: #3b3248; --cf-private-text: #deccf6;
+  --cf-header: #272729; --cf-header-text: #fbf3eb;
+  --cf-focus: #e8ab77; --cf-shadow: #0003;
+  --cf-hero-texture: repeating-linear-gradient(155deg,#ffffff06 0 1px,#00000008 1px 3px),linear-gradient(120deg,#222224,#3b3939 65%,#202022);
+  color-scheme: dark;
+}
+html,body { background:var(--cf-bg); color:var(--cf-text); }
+button, a.button { -webkit-tap-highlight-color:transparent; }
+button, a.button, input, select, textarea, summary { transition:background-color .15s ease,color .15s ease,border-color .15s ease; }
+button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline:2px solid var(--cf-focus); outline-offset:3px; }
+input,select,textarea { color:var(--cf-text); accent-color:var(--cf-accent); }
+input::placeholder, textarea::placeholder { color:var(--cf-muted); opacity:1; }
+input[type=checkbox],input[type=radio] { accent-color:var(--cf-accent); }
+.cfBrand { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:9px; position:relative; isolation:isolate; color:var(--cf-header-text); background:var(--cf-hero-texture); overflow:hidden; padding:16px 15px; min-height:103px; border:1px solid var(--cf-border); border-radius:17px; }
+.cfBrand::after { content:""; position:absolute; z-index:-1; right:5px; top:50%; transform:translateY(-50%); height:102px; width:min(45%,170px); background:url("./wallet.webp?version=v2026.12.23.01") center / contain no-repeat; pointer-events:none; }
+.cfBrand h1 { font-size:clamp(20px,5.7vw,27px); font-weight:750; max-width:57%; line-height:1.15; display:flex; align-items:center; gap:7px; letter-spacing:-.7px; margin:0; }
+.cfBrand .brandMark { width:27px;height:27px; flex:none; color:var(--cf-accent); }
+.cfBrand .headerRefresh { background:var(--cf-soft); color:var(--cf-soft-text); font-size:12px; padding:8px 11px; max-width:56%; min-height:34px; }
+.cfBrand .row { flex-wrap:nowrap; }
+.cfIcon,.brandMark { display:block; background:currentColor; -webkit-mask:var(--cf-icon) center / contain no-repeat; mask:var(--cf-icon) center / contain no-repeat; }
+.brandMark { --cf-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 8V5a2 2 0 0 0-2-2L4 7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16V8H4'/%3E%3Cpath d='M20 12h-5a2 2 0 0 0 0 4h5'/%3E%3C/svg%3E"); }
+.cfIcon-home { --cf-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 10 9-7 9 7v10H3z M9 20v-7h6v7'/%3E%3C/svg%3E"); }
+.cfIcon-items,.cfIcon-list { --cf-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1'/%3E%3C/svg%3E"); }
+.cfIcon-add { --cf-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v10M7 12h10'/%3E%3C/svg%3E"); }
+.cfIcon-settings { --cf-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m10 3-.8 2.4-2 .9-2.3-1.1L3 8l1.6 2-.1 2.3L3 14.5l2 3.2 2.4-.8 2 .9.6 2.7h4l.6-2.7 2-.9 2.4.8 2-3.2-1.5-2.2-.1-2.3L21 8l-1.9-2.8-2.3 1.1-2-.9L14 3z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E"); }
+.tabs { background:var(--cf-surface); border-color:var(--cf-border); z-index:10; }
+.tabs button { color:var(--cf-soft-text); min-height:49px; font-size:clamp(10px,2.9vw,13px); padding:7px 2px; }
+.tabs button.active { background:var(--cf-accent); color:var(--cf-on-accent); }
+.tabs button .cfIcon { width:24px;height:24px;margin:0 auto 4px; font-size:0; }
+.appearanceSettings fieldset { border:0;padding:0;margin:0;min-width:0;display:grid;gap:7px; }
+.appearanceOption { display:flex;align-items:center;gap:10px;padding:12px 10px;margin:0;font-size:14px;background:var(--cf-inset);border:1px solid var(--cf-border);border-radius:12px;min-height:62px; }
+.appearanceOption:has(input:checked) { border-color:var(--cf-accent);background:var(--cf-tile); }
+.appearanceOption input { width:19px;height:19px;margin:0;flex:none; }
+.appearanceSwatch { width:37px;height:37px;flex:none;border:1px solid #ad8e7555;border-radius:10px;background:linear-gradient(145deg,#f9e9d4 46%,#a05a2a 47%); }
+.appearanceSwatch.dark { background:linear-gradient(145deg,#262628 46%,#d99a62 47%); }
+.appearanceSwatch.auto { background:linear-gradient(125deg,#f7e2c7 49%,#29292b 50%); }
+.appearanceDetail { min-width:0; display:flex;flex-direction:column;gap:2px; }
+.appearanceDetail small { color:var(--cf-muted);font-weight:400;font-size:12px;line-height:1.3; }
+.appearanceSettings h2 { margin:0 0 12px; }
+.financeTileValue.income,.positive { color:var(--cf-positive); }
+.financeTileValue.paid,.financeTileValue.overdue,.negative { color:var(--cf-negative); }
+.financeTileValue.unpaid { color:var(--cf-warning); }
+.financeTileValue[data-zero="true"] { color:var(--cf-text); }
+.amount.income,.financeTileSplitValue.income { color:var(--cf-positive); }
+.amount.expense,.financeTileSplitValue.paid,.financeTileSplitValue.overdue { color:var(--cf-negative); }
+.financeTileSplitValue.unpaid { color:var(--cf-warning); }
+.financeTileSplitValue[data-zero="true"] { color:var(--cf-text); }
+.accountSummary { padding:12px 14px; }
+.accountSummary h2 { margin-bottom:5px; font-size:18px; }
+.accountSummary .note { margin:5px 0 0; }
+.compactFinanceTile { border:1px solid var(--cf-border); }
+.compactFinanceGrid { gap:8px; }
+.financeTileMain { min-height:58px; }
+.financeTileMain small { color:var(--cf-muted); }
+.homeDisclosure { border-radius:13px; }
+.homeDisclosure>summary::before { content:none; }
+.homeDisclosure>summary::after { content:""; width:9px; height:9px; border-right:2px solid var(--cf-accent);border-bottom:2px solid var(--cf-accent);transform:rotate(45deg);margin:0 4px 4px 2px;flex:none;transition:transform .16s ease; }
+.homeDisclosure[open]>summary::after { transform:rotate(225deg);margin-bottom:0; }
+.homeDisclosure>summary { min-height:26px; }
+.homeDisclosure>summary>small { margin-left:auto; }
+.familyPage main { padding-left:12px;padding-right:12px; }
+.familyPage #status { font-size:13px;padding:8px 12px;margin:8px 0; }
+.familyPage dialog { background:var(--cf-surface); color:var(--cf-text); }
+.familyPage .card { box-shadow:0 2px 6px var(--cf-shadow); }
+.familyPage .itemName { min-width:0; }
+.familyPage .itemHeader .itemName span:last-child { width:auto; flex:1 1 auto; }
+.familyPage .itemHeader .amount { font-size:clamp(14px,4.2vw,17px); }
+.localPage header { padding:12px 12px 17px; border-radius:0 0 18px 18px; background:var(--cf-inset);color:var(--cf-text); }
+.localPage .cfBrand { margin-bottom:9px; }
+.localPage header p { margin:7px 0; color:var(--cf-muted); }
+.localPage .stat { border:1px solid var(--cf-border); }
+.localPage #monthUnpaid { color:var(--cf-warning); }
+.localPage #pastUnpaid { color:var(--cf-negative); }
+.localPage .paid-dialog-actions #paidYes { background:var(--cf-confirm);color:var(--cf-on-confirm); }
+.localPage .paid-dialog-actions #paidYes:active { background:var(--cf-confirm-active); }
+@media (max-width:360px) {
+  .familyPage main { padding-left:9px;padding-right:9px; }
+  .cfBrand h1 { gap:5px;letter-spacing:-.5px; }
+  .cfBrand .brandMark { width:22px;height:22px; }
+  .appearanceOption { padding:10px 7px;gap:8px; }
+}
+@media (prefers-reduced-motion:reduce) { button,a,input,select,textarea,summary,.homeDisclosure>summary::after {transition:none!important;} }
+.homeDisclosure[open]>summary::before { content:none; }
+button.danger,.danger { color:var(--cf-on-danger); }
+button.primary,.primary { color:var(--cf-on-accent); }
+.familyPullNotice,.pull-indicator,#globalRefresh { color:var(--cf-header-text); }
+.familyPage .headerRefresh { color:var(--cf-soft-text); }
+.familyPage .financeTileMain,.familyPage .financeTileSplit { color:var(--cf-text); }
+.familyPage .familyBadge { color:var(--cf-family-text); }
+.familyPage .error { color:var(--cf-negative); }
+.localPage .stat { color:var(--cf-text);background:var(--cf-tile); }
+.localPage .paid-dialog-actions #paidNo { color:var(--cf-on-danger); }
+.localPage header .cfBrand .headerRefresh { background:var(--cf-soft)!important; color:var(--cf-soft-text)!important; }
+.amount[data-money-kind="income"] { color:var(--cf-positive); }
+.amount[data-money-kind="payment"] { color:var(--cf-negative); }
