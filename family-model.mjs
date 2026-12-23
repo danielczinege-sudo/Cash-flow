@@ -3,6 +3,15 @@ const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.ge
 const date=s=>new Date(s+'T12:00:00');
 export const validDate=s=>typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(date(s))===s;
 export const number=v=>{const n=Number(String(v??'').replace(',','.'));return Number.isFinite(n)&&n>=0?n:0};
+// A custom reminder is a one-off instant, stored independently of the recurring due date.
+export function reminderInstant(day,time){
+ if(!validDate(day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time||''))return '';
+ const local=new Date(day+'T'+time+':00');
+ if(!Number.isFinite(local.getTime())||iso(local)!==day||String(local.getHours()).padStart(2,'0')+':'+String(local.getMinutes()).padStart(2,'0')!==time)return '';
+ return local.toISOString();
+}
+export const customReminder=item=>item.details?.reminderAt??item.legacy?.reminderAt??'';
+export const reminderDue=(item,now=Date.now())=>{const at=Date.parse(customReminder(item));return !item.details?.archived&&Number.isFinite(at)&&at<=now};
 export const monthDue=(key,day)=>key+'-'+String(Math.min(day,new Date(+key.slice(0,4),+key.slice(5,7),0).getDate())).padStart(2,'0');
 export function advance(d,freq,months=[]){
  const x=date(d),day=x.getDate(),m=x.getMonth()+1,y=x.getFullYear();
@@ -57,12 +66,12 @@ export function backfillDates(details,day=today()){
  if(due<=day)for(const o of occurrences({kind:'payment',details,legacy:{}},day))if(o.due>=start)dates.add(o.due);
  return [...dates].sort();
 }
-// Restore the original month-by-month payment editor: every month to the current one,
+// Restore the original month-by-month payment editor: only dates through today,
 // with scheduled months selected and unscheduled months zero by default.
 export function paymentBackfillRows(details,day=today()){
  const {due,freq,months=[]}=details;
  if(!validDate(due)||!validDate(day))return [];
- if(freq==='once')return [{due,scheduled:true}];
+ if(freq==='once')return due<=day?[{due,scheduled:true}]:[];
  const step={monthly:1,quarterly:3,halfyear:6,yearly:12}[freq];
  if(!step&&freq!=='custom')return backfillDates(details,day).map(due=>({due,scheduled:true}));
  const year=day.slice(0,4),end=monthDue(day.slice(0,7),31),anchorMonth=Number(due.slice(0,4))*12+Number(due.slice(5,7)),anchorDay=Number(due.slice(8,10));
@@ -71,7 +80,7 @@ export function paymentBackfillRows(details,day=today()){
   const month=i+1,key=year+'-'+String(month).padStart(2,'0');
   const scheduled=actual.has(key)||(freq==='custom'?months.map(Number).includes(month):(anchorMonth-(Number(year)*12+month))%step===0);
   return {month:key,due:actual.get(key)||monthDue(key,anchorDay),scheduled};
- });
+ }).filter(r=>r.due<=day);
 }
 export function rightsFromRows(rows){
  const rights={readers:[],confirmers:[],editors:[]};

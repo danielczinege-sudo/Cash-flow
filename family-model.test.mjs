@@ -104,9 +104,10 @@ console.log('PASS: yearly report, actual dates, forecast, negative balances, arc
 
 const {paymentBackfillRows}=await import('./family-model.mjs');
 for(const [freq,months,scheduled] of [['monthly',[],[1,2,3,4,5,6,7,8,9,10,11,12]],['quarterly',[],[3,6,9,12]],['halfyear',[],[6,12]],['yearly',[],[12]],['custom',[2,5,9],[2,5,9]]]){
- const rows=paymentBackfillRows({due:'2027-12-25',freq,months,amount:100},'2026-12-20');assert.equal(rows.length,12);assert.deepEqual(rows.filter(r=>r.scheduled).map(r=>Number(r.month.slice(5,7))),scheduled);
+ const rows=paymentBackfillRows({due:'2027-12-25',freq,months,amount:100},'2026-12-20');assert.equal(rows.length,11);assert.deepEqual(rows.filter(r=>r.scheduled).map(r=>Number(r.month.slice(5,7))),scheduled.filter(m=>m!==12));
+ assert.deepEqual(paymentBackfillRows({due:'2027-12-25',freq,months,amount:100},'2026-12-25').filter(r=>r.scheduled).map(r=>Number(r.month.slice(5,7))),scheduled);
 }
-assert.deepEqual(paymentBackfillRows({due:'2026-12-25',freq:'monthly',amount:100},'2026-11-23').map(r=>r.month),Array.from({length:11},(_,i)=>'2026-'+String(i+1).padStart(2,'0')));
+assert.deepEqual(paymentBackfillRows({due:'2026-12-25',freq:'monthly',amount:100},'2026-11-23').map(r=>r.month),Array.from({length:10},(_,i)=>'2026-'+String(i+1).padStart(2,'0')));
 assert.equal(paymentBackfillRows({due:'2026-01-31',freq:'monthly',amount:100},'2026-04-20')[2].due,'2026-03-28');
 console.log('PASS: month-by-month payment defaults, recurrence phase and no duplicated starting dates.');
 
@@ -118,3 +119,22 @@ const auditReport=annualFinance(auditData,auditStates);
 assert.equal(auditReport.months[0].income,40);assert.equal(auditReport.months[11].income,1007);assert.equal(auditReport.totals.income,1047);assert.equal(auditData.incomeTotal,1007);assert.equal(overviewScope(auditData,'private').incomeTotal,1007);
 assert.equal(annualFinance(auditData,auditStates,'family').totals.income,0);
 console.log('PASS: imported and new income supplements reconcile without duplicates.');
+
+// Regression: Dec 25 cannot enter history on Dec 23 for any recurrence.
+for(const freq of ['monthly','quarterly','halfyear','yearly','custom','weekly','once']){
+ const details={due:'2026-12-25',freq,months:[3,6,9,12],amount:100};
+ assert.ok(paymentBackfillRows(details,'2026-12-23').every(r=>r.due<='2026-12-23'));
+ assert.ok(!paymentBackfillRows(details,'2026-12-23').some(r=>r.due==='2026-12-25'));
+ assert.ok(paymentBackfillRows(details,'2026-12-25').some(r=>r.due==='2026-12-25'&&r.scheduled));
+}
+assert.deepEqual(paymentBackfillRows({due:'2026-12-25',freq:'once'},'2026-12-23'),[]);
+assert.deepEqual(paymentBackfillRows({due:'2026-01-31',freq:'monthly'},'2026-02-27').map(r=>r.due),['2026-01-31']);
+assert.deepEqual(paymentBackfillRows({due:'2026-01-31',freq:'monthly'},'2026-02-28').map(r=>r.due),['2026-01-31','2026-02-28']);
+const {reminderInstant,customReminder,reminderDue}=await import('./family-model.mjs');
+const at=reminderInstant('2026-12-25','14:37');assert.equal(new Date(at).getHours(),14);assert.equal(new Date(at).getMinutes(),37);
+assert.equal(reminderInstant('2026-02-30','14:37'),'');assert.equal(reminderInstant('2026-12-25','24:00'),'');
+const reminder={details:{reminderAt:at}};
+assert.equal(reminderDue(reminder,Date.parse(at)-1),false);assert.equal(reminderDue(reminder,Date.parse(at)),true);
+assert.equal(reminderDue({details:{...reminder.details,archived:true}},Date.parse(at)),false);
+assert.equal(customReminder({details:{reminderAt:''},legacy:{reminderAt:at}}),'');
+console.log('PASS: exact backfill cutoff, all frequencies, month-end and one-off reminder minute.');
