@@ -39,7 +39,7 @@ input,select,textarea { color:var(--cf-text); accent-color:var(--cf-accent); }
 input::placeholder, textarea::placeholder { color:var(--cf-muted); opacity:1; }
 input[type=checkbox],input[type=radio] { accent-color:var(--cf-accent); }
 .cfBrand { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:9px; position:relative; isolation:isolate; color:var(--cf-header-text); background:var(--cf-hero-texture); overflow:hidden; padding:16px 15px; min-height:103px; border:1px solid var(--cf-border); border-radius:17px; }
-.cfBrand::after { content:""; position:absolute; z-index:-1; right:5px; top:50%; transform:translateY(-50%); height:102px; width:min(45%,170px); background:url("./wallet.webp?version=v2026.12.23.01&rev=2") center / contain no-repeat; pointer-events:none; }
+.cfBrand::after { content:""; position:absolute; z-index:-1; right:5px; top:50%; transform:translateY(-50%); height:102px; width:min(45%,170px); background:url("./wallet.webp?version=v2026.12.23.02&rev=2") center / contain no-repeat; pointer-events:none; }
 .cfBrand h1 { font-size:clamp(20px,5.7vw,27px); font-weight:750; max-width:57%; line-height:1.15; display:flex; align-items:center; gap:7px; letter-spacing:-.7px; margin:0; }
 .cfBrand .brandMark { width:27px;height:27px; flex:none; color:var(--cf-accent); }
 .cfBrand .headerRefresh { background:var(--cf-soft); color:var(--cf-soft-text); font-size:12px; padding:8px 11px; max-width:56%; min-height:34px; }
@@ -120,3 +120,35 @@ button.primary,.primary { color:var(--cf-on-accent); }
 .localPage header .cfBrand .headerRefresh { background:var(--cf-soft)!important; color:var(--cf-soft-text)!important; }
 .amount[data-money-kind="income"] { color:var(--cf-positive); }
 .amount[data-money-kind="payment"] { color:var(--cf-negative); }
+
+/* Compact approved header: three equal, unframed glyphs; 44px touch targets. */
+.cfBrand,.localPage #globalRefresh{padding:5px 12px 9px;min-height:96px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:0;position:relative;isolation:isolate;color:var(--cf-header-text);background:var(--cf-hero-texture);border:1px solid var(--cf-border);border-radius:17px}
+.cfBrand::after{right:7px;top:50%;height:78px;width:min(34%,140px)}
+.cfBrand h1,.localPage header .cfBrand h1,.localPage #globalRefresh h1{font-size:clamp(23px,6.6vw,30px);max-width:65%;white-space:nowrap;margin:0 0 1px;line-height:1.15;letter-spacing:-.7px;color:var(--cf-header-text)}
+.cfBrand .brandMark{width:26px;height:26px}
+.cfHeaderActions{position:absolute;top:2px;left:6px;display:flex;align-items:center;gap:0;height:44px}
+.cfBrand .cfHeaderActions .cfAction,.localPage header .cfBrand .cfHeaderActions .cfAction,.localPage #globalRefresh .cfAction{border:0!important;background:transparent!important;color:var(--cf-header-text)!important;box-shadow:none!important;min-width:44px;width:44px;min-height:44px;height:44px;max-width:none;padding:0!important;display:flex;align-items:center;justify-content:center;gap:4px;line-height:1;font-size:0;white-space:nowrap}
+.cfBrand .cfHeaderActions .cfHelp,.localPage header .cfBrand .cfHeaderActions .cfHelp,.localPage #globalRefresh .cfHelp{width:auto;padding:0 5px!important;font-size:12px}
+.cfAction::before{content:"";display:block;width:17px;height:17px;flex:none;background:currentColor;mask:var(--cf-action-icon) center / contain no-repeat;-webkit-mask:var(--cf-action-icon) center / contain no-repeat}
+.cfRefresh{--cf-action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 7v5h-5M4 17v-5h5M20 12a8 8 0 0 0-14-5M4 12a8 8 0 0 0 14 5'/%3E%3C/svg%3E")}
+.cfSearch{--cf-action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m16 16 4 4'/%3E%3C/svg%3E")}
+.cfHelp{--cf-action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4m.1 3h.01'/%3E%3C/svg%3E")}
+.cfBrand .cfAction:focus-visible{outline:2px solid var(--cf-accent);outline-offset:-3px}
+.cfBrand .cfAction:disabled{opacity:.42}
+.localPage #globalRefresh{margin:0 0 12px}
+.cfAssistDialog{border:0;border-radius:20px;padding:20px;width:min(94vw,480px);max-height:88dvh;overflow:auto;box-sizing:border-box;background:var(--cf-surface);color:var(--cf-text)}
+.cfAssistDialog::backdrop{background:#0009}
+.cfAssistDialog .wide{width:100%;margin-top:8px}
+.cfGuideWallet{display:block;width:min(66%,220px);height:120px;object-fit:contain;margin:0 auto 6px}
+.cfGuideProgress{font-size:12px;color:var(--cf-muted);font-weight:650;margin:4px 0 15px}
+.cfGuideNote{background:var(--cf-tile);border:1px solid var(--cf-border);border-left:3px solid var(--cf-accent);border-radius:12px;padding:12px;margin:12px 0;color:var(--cf-text)}
+.cfGuideNote p{margin:6px 0}
+.cfGuideNote[hidden]{display:none!important}
+.cfSearchPanel label{display:block;color:var(--cf-text)}
+.cfSearchPanel input{margin-top:5px}
+.cfSearchFilters{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.cfSearchFilters select{flex:1;min-width:120px}
+.cfSearchResults{display:grid;gap:8px}
+.cfSearchResult{display:flex;flex-direction:column;gap:5px;width:100%;text-align:left;background:var(--cf-tile);color:var(--cf-text);border:1px solid var(--cf-border);border-radius:12px;min-height:56px;padding:12px;overflow-wrap:anywhere}
+.cfSearchHighlight{outline:2px solid var(--cf-accent);outline-offset:2px;scroll-margin:20px}
+@media(max-width:360px){.cfBrand,.localPage #globalRefresh{padding-left:9px;padding-right:9px}.cfBrand .brandMark{width:22px;height:22px}.cfBrand::after{width:31%;right:5px}.cfHeaderActions{left:3px}.cfBrand h1,.localPage header .cfBrand h1,.localPage #globalRefresh h1{font-size:23px}}
