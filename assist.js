@@ -33,7 +33,7 @@
   }
   const el=(tag,text='',cls='')=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
   const btn=(label,fn,cls='')=>{const n=el('button',label,cls);n.type='button';n.onclick=fn;return n};
-  function searchPanel({records,onOpen,onClose,family=false}){
+  function searchPanel({records,onOpen,onClose,family=false,extraActions}){
     const panel=el('div','','cfSearchPanel'),label=el('label','Hľadať položku'),field=el('input');field.type='search';field.placeholder='Názov, suma, dátum, IBAN, VS…';field.autocomplete='off';field.setAttribute('aria-label','Hľadať položku');label.append(field);
     const filters=el('div','','cfSearchFilters'),type=el('select');type.setAttribute('aria-label','Typ položky');
     const option=(select,value,name)=>{const o=el('option',name);o.value=value;select.append(o)};
@@ -45,7 +45,8 @@
       results.replaceChildren();count.textContent=!field.value.trim()&&type.value==='all'&&scope.value==='all'?'Zadaj hľadaný výraz alebo vyber typ. Vyhľadávanie prebieha iba v tvojich dostupných údajoch.':matches.length+' '+(matches.length===1?'výsledok':matches.length>=2&&matches.length<=4?'výsledky':'výsledkov');
       if(!matches.length)return;
       for(const r of matches){
-        const d=r.details||{},b=btn('',()=>onOpen(r),'cfSearchResult');b.append(el('strong',d.name||d.category||kinds[r.kind]),el('span',[kinds[r.kind],d.category, r.scope==='family'?'Rodinná':r.scope==='private'?'Súkromná':'',d.archived?'Archivovaná':'',d.due?dateTerms(d.due).at(-3)||d.due:'',r.kind!=='task'&&d.amount!==undefined?Number(d.amount||0).toLocaleString('sk-SK',{style:'currency',currency:'EUR'}):''].filter(Boolean).join(' · '),'note'));results.append(b);
+        const d=r.details||{},b=btn('',()=>onOpen(r),'cfSearchResult');b.append(el('strong',d.name||d.category||kinds[r.kind]),el('span',[kinds[r.kind],d.category, r.scope==='family'?'Rodinná':r.scope==='private'?'Súkromná':'',d.archived?'Archivovaná':'',d.due?dateTerms(d.due).at(-3)||d.due:'',r.kind!=='task'&&d.amount!==undefined?Number(d.amount||0).toLocaleString('sk-SK',{style:'currency',currency:'EUR'}):''].filter(Boolean).join(' · '),'note'));const actions=extraActions?.(r)||[];
+        if(actions.length){const group=el('div','','cfSearchResultGroup');group.append(b,...actions);results.append(group)}else results.append(b);
       }
     }
     field.oninput=update;type.onchange=update;scope.onchange=update;panel.append(label,filters,count,results,btn('Zavrieť',onClose,'wide'));update();return {panel,update,focus:()=>field.focus()};

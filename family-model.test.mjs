@@ -138,3 +138,18 @@ assert.equal(reminderDue(reminder,Date.parse(at)-1),false);assert.equal(reminder
 assert.equal(reminderDue({details:{...reminder.details,archived:true}},Date.parse(at)),false);
 assert.equal(customReminder({details:{reminderAt:''},legacy:{reminderAt:at}}),'');
 console.log('PASS: exact backfill cutoff, all frequencies, month-end and one-off reminder minute.');
+
+// Receipt before the due date is booked on the actual receipt date, including another month/year.
+const decemberSalary=plan('salary-dec','family','income',3800,'2026-12-27','Muž','monthly');
+const januarySalary=plan('salary-jan','private','income',200,'2027-01-05','Iné','monthly');
+const nextStates={'salary-dec':{'2026-12-27':{paid:true,paidAt:'2026-12-26',amount:3800}},'salary-jan':{'2027-01-05':{paid:true,paidAt:'2026-12-26',amount:200}}};
+let receipts=familyOverview([decemberSalary,januarySalary],nextStates,'eva',true,'2026-12-26');
+assert.equal(receipts.incomeTotal,4000);assert.equal(overviewScope(receipts,'family').incomeTotal,3800);assert.equal(overviewScope(receipts,'private').incomeTotal,200);
+assert.deepEqual(receipts.incomes.map(o=>o.item.id),['salary-dec','salary-jan']);
+assert.equal(annualFinance(receipts,nextStates).months[11].income,4000);
+receipts=familyOverview([decemberSalary,januarySalary],nextStates,'eva',true,'2027-01-05');
+assert.equal(receipts.incomeTotal,0);assert.equal(annualFinance(receipts,nextStates).totals.income,0);
+assert.equal(receipts.upcoming.find(o=>o.item.id==='salary-jan').due,'2027-02-05');
+assert.equal(familyOverview([decemberSalary],{'salary-dec':{}},'eva',true,'2026-12-26').incomeTotal,0);
+assert.equal(paymentBackfillRows(decemberSalary.details,'2026-12-26').some(r=>r.due==='2026-12-27'),false);
+console.log('PASS: early receipts, actual month/year totals, next recurrence preserved, no double count or automatic historical confirmation.');

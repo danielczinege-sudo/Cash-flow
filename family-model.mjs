@@ -120,7 +120,7 @@ export function familyOverview(items,states,uid,admin,day=today()){
  const unpaid=all.filter(o=>o.item.kind==='payment'&&!o.paid);
  const current=unpaid.filter(o=>o.due.startsWith(month)),past=unpaid.filter(o=>o.due.slice(0,7)<month);
  const history=reportItems.flatMap(item=>Object.hasOwn(states,item.id)?confirmedHistory(item,states[item.id],day):[]).sort((a,b)=>b.reportDate.localeCompare(a.reportDate));
- const incomes=[...all.filter(o=>o.item.kind==='income'&&o.due.startsWith(month)),...history.filter(o=>(o.item.details.archived||o.supplement)&&o.item.kind==='income'&&o.due.startsWith(month))].sort((a,b)=>a.due.localeCompare(b.due));
+ const incomes=[...all.filter(o=>o.item.kind==='income'&&o.due.startsWith(month)),...history.filter(o=>o.item.kind==='income'&&o.reportDate.startsWith(month)&&(o.item.details.archived||o.supplement||!o.due.startsWith(month)))].sort((a,b)=>a.due.localeCompare(b.due));
  const tasks=all.filter(o=>o.item.kind==='task'&&!o.paid);
  const horizonDate=date(day);horizonDate.setFullYear(horizonDate.getFullYear()+1);
  const horizon=iso(horizonDate);
@@ -131,7 +131,7 @@ export function familyOverview(items,states,uid,admin,day=today()){
   return next?[{...next,item}]:[];
  }).sort((a,b)=>a.due.localeCompare(b.due));
  const sum=rows=>rows.reduce((s,o)=>s+o.amount,0);
- return {visible,reportItems,history,ready,current,past,incomes,tasks,upcoming,paidExpenseTotal:sum(history.filter(o=>o.item.kind==='payment'&&o.reportDate.startsWith(month))),currentTotal:sum(current),pastTotal:sum(past),incomeTotal:sum(incomes.filter(o=>o.paid)),month};
+ return {visible,reportItems,history,ready,current,past,incomes,tasks,upcoming,paidExpenseTotal:sum(history.filter(o=>o.item.kind==='payment'&&o.reportDate.startsWith(month))),currentTotal:sum(current),pastTotal:sum(past),incomeTotal:sum(history.filter(o=>o.item.kind==='income'&&o.reportDate.startsWith(month))),month};
 }
 
 // Split only already-visible occurrences, so access and paid-state rules remain identical.
@@ -140,7 +140,7 @@ export function overviewScope(data,scope,privateOnly=false){
  const matches=o=>(privateOnly||o.item.scope==='private')===(scope==='private');
  const current=data.current.filter(matches),past=data.past.filter(matches),incomes=data.incomes.filter(matches),history=data.history.filter(matches);
  const sum=rows=>rows.reduce((s,o)=>s+o.amount,0);
- return {current,past,incomes,history,paidExpenseTotal:sum(history.filter(o=>o.item.kind==='payment'&&o.reportDate.startsWith(data.month))),currentTotal:sum(current),pastTotal:sum(past),incomeTotal:sum(incomes.filter(o=>o.paid))};
+ return {current,past,incomes,history,paidExpenseTotal:sum(history.filter(o=>o.item.kind==='payment'&&o.reportDate.startsWith(data.month))),currentTotal:sum(current),pastTotal:sum(past),incomeTotal:sum(history.filter(o=>o.item.kind==='income'&&o.reportDate.startsWith(data.month)))};
 }
 
 // Annual analysis combines confirmed cash movements with still-unpaid obligations.

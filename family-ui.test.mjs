@@ -144,6 +144,16 @@ els.modal.close();
 const writes=[];
 ctx.serverTimestamp=()=>0;
 ctx.runTransaction=async(db,fn)=>fn({get:async r=>({exists:()=>!r.path.includes('/states/'),data:()=>({revision:1,details:personal.details})}),set:(r,d)=>writes.push(['set',r.path,d]),update:(r,d)=>writes.push(['update',r.path,d])});
+ctx.earlyIncome={...futureItem,kind:'income',details:{...futureItem.details,name:'Skorá výplata',amount:3800,due:'2026-12-25',freq:'monthly'}};
+const earlyRow=vm.runInContext("occurrenceRow(earlyIncome,{due:'2026-12-25',amount:3800,paid:false},permissions(earlyIncome,user.uid,false))",ctx);
+assert.match(earlyRow.text,/Nepotvrdené.*Potvrdiť/);
+assert.equal(find(vm.runInContext("occurrenceRow(earlyIncome,{due:'2026-12-25',amount:3800,paid:false},{confirm:false})",ctx),'Potvrdiť'),undefined);
+assert.equal(find(vm.runInContext("occurrenceRow({...earlyIncome,details:{...earlyIncome.details,archived:true}},{due:'2026-12-25',amount:3800,paid:false},{confirm:true})",ctx),'Potvrdiť'),undefined);
+assert.equal(find(vm.runInContext("occurrenceRow({...earlyIncome,kind:'task'},{due:'2026-12-25',amount:0,paid:false},{confirm:true})",ctx),'Potvrdiť'),undefined);
+find(earlyRow,'Potvrdiť').onclick();await Promise.resolve();
+assert.match(els.modal.text,/Kedy bol príjem prijatý/);
+const earlyDate=els.modal.children.flatMap(x=>x.children).flatMap(x=>x.children).flatMap(x=>x.children).find(x=>x.tag==='input'&&x.type==='date');assert.equal(earlyDate.value,'2026-12-20');assert.equal(earlyDate.max,'2026-12-20');
+find(els.modal,'Potvrdiť príjem').onclick();await new Promise(r=>setImmediate(r));assert.equal(writes[0][1],ppath+'/future/states/2026-12-25');assert.equal(writes[0][2].paidAt,'2026-12-20');assert.equal(writes[0][2].amount,3800);writes.length=0;
 await vm.runInContext("setState(items.find(x=>x.scope==='private'),{due:'2026-12-03'},true,'2026-12-04',20)",ctx);
 assert.deepEqual(writes.map(x=>x[1]),[ppath+'/same/states/2026-12-03',ppath+'/same']);
 writes.length=0;
@@ -268,7 +278,7 @@ assert.equal(gesture(touch(180,100),touch(180,220),touch(180,180),{closest:q=>q.
 els.modal.open=true;assert.equal(gesture(touch(180,100),touch(180,220)),false);els.modal.close();
 docEvents.touchstart({touches:[touch(180,100)]});docEvents.touchmove({touches:[touch(180,190)],cancelable:true,preventDefault:noop});assert.match(els.familyPullNotice.text,/Pusti pre obnovenie/);docEvents.touchcancel();assert.equal(els.familyPullNotice.hidden,true);assert.equal(refreshURLs.length,0);
 assert.equal(gesture(touch(180,100),touch(180,220)),true);await new Promise(resolve=>setImmediate(resolve));assert.equal(refreshURLs.length,1);
-const refreshUrl=refreshURLs[0];assert.match(refreshUrl,/v2026\.12\.23\.04&refresh=/);assert.match(els.familyPullNotice.text,/Načítavam/);
+const refreshUrl=refreshURLs[0];assert.match(refreshUrl,/v2026\.12\.26\.01&refresh=/);assert.match(els.familyPullNotice.text,/Načítavam/);
 const saved=JSON.parse([...storage.values()][0]);assert.equal(saved.section,'finance');assert.equal(saved.scope,'family');assert.equal(saved.uid,'eva');
 ctx.location.search=refreshUrl.slice(refreshUrl.indexOf('?'));vm.runInContext("refreshing=false;activeSection='home';drillScope='all';restoreRefreshView(user);render()",ctx);assert.equal(vm.runInContext('activeSection',ctx),'finance');assert.equal(vm.runInContext('drillScope',ctx),'family');assert.equal(storage.size,0);
 // Header refresh uses the same operation, preserves scroll and never discards an open modal.
@@ -405,3 +415,12 @@ assert.deepEqual(scopeGroups(),['private']);assert.match(els.root.text,/Súkromn
 vm.runInContext("navigate('items')",privateContext);assert.doesNotMatch(els.root.text,/Prístupy/);
 console.log('PASS: member dashboard, nav, drilldown, access restrictions, private back link, sharing button, combined dashboard and write routing, privacy, loading, and live snapshots.');
 
+
+ctx.earlyFixture=[{...ctx.earlyIncome,id:'salaryEarly',docId:'salaryEarly',scope:'family',readers:['eva'],confirmers:['eva'],editors:[]},{...ctx.earlyIncome,id:'salaryNext',docId:'salaryNext',scope:'private',details:{...ctx.earlyIncome.details,name:'Ďalšia výplata',due:'2027-01-25'},ownerUid:'eva'}];
+vm.runInContext("modal.close();promptPaused=true;items=earlyFixture;states={salaryEarly:{},salaryNext:{}};navigate('home')",ctx);
+const findRow=(el,label)=>all(el).find(x=>x.className==='summaryRow'&&x.text.includes(label));
+assert.ok(find(findRow(els.root,'Skorá výplata'),'Potvrdiť'));assert.ok(find(findRow(els.root,'Ďalšia výplata'),'Potvrdiť'));
+vm.runInContext("navigate('items')",ctx);const futureCard=all(els.root).find(x=>x.dataset.searchId==='salaryNext');assert.match(futureCard.text,/25. 01. 2027.*Nepotvrdené.*Potvrdiť/);
+const earlyCard=all(els.root).find(x=>x.dataset.searchId==='salaryEarly');assert.ok(find(earlyCard,'Potvrdiť príjem')); // monthly history
+vm.runInContext("navigate('income-month','all')",ctx);const pendingSection=all(els.root).find(x=>x.tag==='details'&&x.text.includes('Nepotvrdené príjmy'));assert.ok(find(findRow(pendingSection,'Skorá výplata'),'Potvrdiť'));assert.ok(find(findRow(pendingSection,'Ďalšia výplata'),'Potvrdiť'));
+console.log('PASS: confirm early income on home, future months, list, monthly history and financial detail.');

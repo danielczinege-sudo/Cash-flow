@@ -39,7 +39,7 @@ input,select,textarea { color:var(--cf-text); accent-color:var(--cf-accent); }
 input::placeholder, textarea::placeholder { color:var(--cf-muted); opacity:1; }
 input[type=checkbox],input[type=radio] { accent-color:var(--cf-accent); }
 .cfBrand { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:9px; position:relative; isolation:isolate; color:var(--cf-header-text); background:var(--cf-hero-texture); overflow:hidden; padding:16px 15px; min-height:103px; border:1px solid var(--cf-border); border-radius:17px; }
-.cfBrand::after { content:""; position:absolute; z-index:-1; right:5px; top:50%; transform:translateY(-50%); height:102px; width:min(45%,170px); background:url("./wallet.webp?version=v2026.12.23.04&rev=2") center / contain no-repeat; pointer-events:none; }
+.cfBrand::after { content:""; position:absolute; z-index:-1; right:5px; top:50%; transform:translateY(-50%); height:102px; width:min(45%,170px); background:url("./wallet.webp?version=v2026.12.26.01&rev=2") center / contain no-repeat; pointer-events:none; }
 .cfBrand h1 { font-size:clamp(20px,5.7vw,27px); font-weight:750; max-width:57%; line-height:1.15; display:flex; align-items:center; gap:7px; letter-spacing:-.7px; margin:0; }
 .cfBrand .brandMark { width:27px;height:27px; flex:none; color:var(--cf-accent); }
 .cfBrand .headerRefresh { background:var(--cf-soft); color:var(--cf-soft-text); font-size:12px; padding:8px 11px; max-width:56%; min-height:34px; }
@@ -158,3 +158,5 @@ button.financeTileMain{position:relative;padding-right:12px}
 button.financeTileMain::after{content:"";position:absolute;top:3px;right:2px;width:6px;height:6px;border-top:1.6px solid var(--cf-muted);border-right:1.6px solid var(--cf-muted);transform:rotate(45deg);pointer-events:none}
 button.financeTileMain:focus-visible,button.financeTileSplit:focus-visible{outline:2px solid var(--cf-accent);outline-offset:2px}
 .financeDetailTotal{display:block;font-size:clamp(23px,6.6vw,32px);font-variant-numeric:tabular-nums;margin:5px 0 14px}
+
+.cfSearchResultGroup{display:grid;gap:6px}

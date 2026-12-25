@@ -39,6 +39,18 @@ assert.deepEqual(Array.from(vm.runInContext('searchRecords().map(x=>x.id)',ctx))
 vm.runInContext('openSearch()',ctx);
 const search=all(els.modal).find(e=>e.type==='search');search.value='Cudzí';search.oninput();assert.match(els.modal.text,/0 výsledkov/);
 search.value='0012';search.oninput();assert.match(els.modal.text,/Môj výdavok/);
+// Search exposes direct income confirmation only for active permitted income, including future dates.
+const makeIncome=(id,name,confirmers,kind='income',archived=false)=>({id,kind,scope:'family',details:{name,amount:200,due:'2026-12-25',freq:'monthly',...(archived?{archived:true,archiveHistory:true}:{})},legacy:{},readers:['eva'],confirmers,editors:[]});
+ctx.searchFixture=[...ctx.fixture,makeIncome('allowed','Skorá výplata',['eva']),makeIncome('denied','Len na čítanie',[]),makeIncome('archived','Archivovaná výplata',['eva'],'income',true)];
+vm.runInContext("modal.close();searchView=null;items=searchFixture;states={seen:{},hidden:{},private:{},allowed:{},denied:{},archived:{}};openSearch()",ctx);
+const incomeSearch=all(els.modal).find(e=>e.type==='search');
+incomeSearch.value='Len na čítanie';incomeSearch.oninput();assert.match(els.modal.text,/Len na čítanie/);assert.equal(find('Potvrdiť príjem'),undefined);
+incomeSearch.value='Archivovaná výplata';incomeSearch.oninput();assert.equal(find('Potvrdiť príjem'),undefined);
+incomeSearch.value='Skorá výplata';incomeSearch.oninput();assert.match(els.modal.text,/Skorá výplata/);await click('Potvrdiť príjem');await new Promise(r=>setTimeout(r,5));
+assert.match(els.modal.text,/Vyber plánovaný termín/);assert.equal(field('Vyber plánovaný termín').value,'2026-12-25');
+await click('Pokračovať');await new Promise(r=>setTimeout(r,5));assert.match(els.modal.text,/Kedy bol príjem prijatý/);assert.equal(field('Skutočný dátum prijatia').value,'2026-12-20');
+vm.runInContext("modal.close();searchView=null;items=fixture;states={seen:{},hidden:{},private:{}}",ctx);
+console.log('PASS: search direct early income confirmation, date selection, permission and archived isolation.');
 vm.runInContext('modal.close();searchView=null;startGuide()',ctx);
 assert.match(els.modal.text,/Pripojil si sa k rodine/);
 await click('Začať sprievodcu');assert.match(els.modal.text,/Pridaj prvý výdavok/);
